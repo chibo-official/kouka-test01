@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>考課後 人件費シミュレーション | 千房グループ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+:root{
+  --ink: #1c2430;
+  --ink-soft: #4b5566;
+  --ink-faint: #8590a1;
+  --paper: #f3f1eb;
+  --panel: #ffffff;
+  --line: #e2ddd0;
+  --navy: #16253d;
+  --navy-2: #22364f;
+  --brick: #a8462f;
+  --brick-soft: #f3e3dd;
+  --up: #1f7a4d;
+  --up-soft: #e4f2e9;
+  --down: #a8462f;
+  --down-soft: #f6e6e1;
+  --flat: #8590a1;
+  --radius: 3px;
+  --shadow: 0 1px 2px rgba(28,36,48,0.06), 0 1px 1px rgba(28,36,48,0.04);
+}
+
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  font-family: "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.app{max-width:1280px; margin:0 auto; padding: 0 28px 60px;}
+
+/* ---------- Topbar ---------- */
+.topbar{
+  display:flex; align-items:center; justify-content:space-between;
+  padding: 22px 0 16px;
+  border-bottom: 2px solid var(--navy);
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.brand{display:flex; align-items:center; gap:14px;}
+.brand-mark{
+  width:40px; height:40px; border-radius:2px;
+  background: var(--navy);
+  color:#f3f1eb;
+  display:flex; align-items:center; justify-content:center;
+  font-weight:700; font-size:19px;
+  font-family: "Zen Kaku Gothic New", sans-serif;
+}
+.brand-title{font-weight:700; font-size:17px; letter-spacing:.01em;}
+.brand-sub{font-size:11.5px; color:var(--ink-faint); margin-top:2px; font-family:"Roboto Mono",monospace;}
+
+.main-nav{display:flex; gap:2px;}
+.nav-btn{
+  appearance:none; border:1px solid transparent; background:transparent;
+  color: var(--ink-soft); font-family:inherit; font-size:13.5px; font-weight:500;
+  padding: 9px 16px; cursor:pointer; border-radius: var(--radius);
+  transition: background .12s, color .12s;
+}
+.nav-btn:hover{ background: rgba(22,37,61,0.06); }
+.nav-btn.active{ background: var(--navy); color:#fff; }
+
+/* ---------- Layout helpers ---------- */
+.hidden{display:none !important;}
+.content{padding-top: 26px;}
+.view{display:flex; flex-direction:column; gap:22px;}
+
+.panel{
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 20px 22px 22px;
+}
+.panel-head{
+  display:flex; align-items:baseline; justify-content:space-between;
+  gap: 12px; margin-bottom: 14px; flex-wrap:wrap;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+.panel-head h2{font-size:14.5px; font-weight:700; margin:0; letter-spacing:.01em;}
+.panel-note{font-size:11.5px; color:var(--ink-faint);}
+
+/* ---------- Summary cards ---------- */
+.summary-grid{
+  display:grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+@media(max-width:1000px){ .summary-grid{grid-template-columns: repeat(2,1fr);} }
+
+.summary-card{
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 16px 18px;
+  position:relative;
+  overflow:hidden;
+}
+.summary-card.total{
+  background: var(--navy);
+  color: #f3f1eb;
+  border-color: var(--navy);
+}
+.summary-card .label{
+  font-size:11.5px; color: var(--ink-faint); font-weight:500;
+  display:flex; align-items:center; gap:6px; margin-bottom:10px;
+}
+.summary-card.total .label{ color: rgba(243,241,235,0.62); }
+.summary-card .dot{width:7px; height:7px; border-radius:50%; display:inline-block;}
+.summary-card .headcount{font-size:11px; color:var(--ink-faint); margin-top:2px;}
+.summary-card.total .headcount{ color: rgba(243,241,235,0.55); }
+
+.summary-card .big{
+  font-family:"Roboto Mono",monospace; font-weight:700; font-size:26px;
+  letter-spacing:-0.01em;
+}
+.summary-card .sub-row{
+  display:flex; justify-content:space-between; margin-top:12px;
+  padding-top:10px; border-top:1px dashed var(--line);
+  font-size:12px; color: var(--ink-soft);
+}
+.summary-card.total .sub-row{ border-top-color: rgba(243,241,235,0.2); color: rgba(243,241,235,0.75); }
+.summary-card .sub-row b{font-family:"Roboto Mono",monospace; color:var(--ink);}
+.summary-card.total .sub-row b{ color:#fff; }
+.delta-up{color: #63c98d;}
+.delta-down{color: #e79482;}
+.summary-card:not(.total) .delta-up{color: var(--up);}
+.summary-card:not(.total) .delta-down{color: var(--down);}
+
+/* ---------- Chart ---------- */
+.chart-wrap{height: 300px; position:relative;}
+.chart-fallback{ display:flex; flex-direction:column; gap:20px; padding: 10px 4px; justify-content:center; height:100%; }
+.cf-row{ display:flex; align-items:center; gap:16px; }
+.cf-label{ width:110px; font-size:12.5px; font-weight:600; flex-shrink:0; }
+.cf-bars{ flex:1; display:flex; flex-direction:column; gap:7px; }
+.cf-bar-line{ display:flex; align-items:center; gap:10px; }
+.cf-tag{ width:46px; flex-shrink:0; font-size:10.5px; color:var(--ink-faint); }
+.cf-bar-track{ position:relative; background:#eee6d8; border-radius:2px; height:18px; flex:1; }
+.cf-bar{ height:100%; border-radius:2px; background:#c9c2ac; transition:width .3s; }
+.cf-bar.before{ background:#c9c2ac; }
+.cf-val{ width:110px; flex-shrink:0; text-align:right; font-size:11.5px; font-family:"Roboto Mono",monospace; color:var(--ink); }
+
+/* ---------- Breakdown grid ---------- */
+.breakdown-grid{
+  display:grid; grid-template-columns: repeat(4,1fr); gap:12px;
+}
+@media(max-width:800px){ .breakdown-grid{grid-template-columns: repeat(2,1fr);} }
+.bd-card{
+  border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px;
+  text-align:center;
+}
+.bd-card .n{font-family:"Roboto Mono",monospace; font-weight:700; font-size:22px;}
+.bd-card .lbl{font-size:11.5px; color:var(--ink-faint); margin-top:4px;}
+.bd-card.up{background: var(--up-soft);}
+.bd-card.up .n{color:var(--up);}
+.bd-card.down{background: var(--down-soft);}
+.bd-card.down .n{color:var(--down);}
+.bd-card.flat{background:#f1efe9;}
+.bd-card.flat .n{color:var(--flat);}
+.bd-card.total2{background:#eef1f5;}
+.bd-card.total2 .n{color:var(--navy);}
+.bd-card{ cursor:pointer; transition: transform .1s, box-shadow .1s; }
+.bd-card:hover{ transform: translateY(-2px); box-shadow: 0 4px 10px rgba(28,36,48,0.12); }
+.bd-card:focus-visible{ outline: 2px solid var(--navy); outline-offset:2px; }
+
+/* ---------- Tables ---------- */
+.table-wrap{ overflow-x:auto; }
+.table-wrap.tall{ max-height: 560px; overflow-y:auto; }
+.data-table{ width:100%; border-collapse:collapse; font-size:12.8px; }
+.data-table th{
+  position:sticky; top:0; background: var(--navy); color:#f3f1eb;
+  text-align:left; padding:9px 10px; font-weight:500; font-size:12px;
+  white-space:nowrap; z-index:2;
+}
+.data-table th.num{ text-align:right; }
+.data-table td{
+  padding: 8px 10px; border-bottom: 1px solid var(--line);
+  white-space:nowrap;
+}
+.data-table td.num{ text-align:right; font-family:"Roboto Mono",monospace; }
+.data-table td.comment-cell{ white-space:normal; max-width:220px; color:var(--ink-soft); font-size:12px; }
+.data-table tbody tr:hover{ background: rgba(22,37,61,0.035); }
+.data-table tr.group-row td{
+  background: #eee6d8; font-weight:700; font-size:12.2px; color: var(--navy);
+  border-bottom:1px solid var(--line); padding: 7px 10px; position:sticky; top:33px; z-index:1;
+}
+.data-table tr.group-row .group-count{ font-weight:400; color: var(--ink-faint); margin-left:8px; font-size:11px; }
+.data-table tr.subtotal-row td{
+  background: #f7f5ef; border-bottom: 1px solid var(--line); border-top: 1px dashed var(--line);
+  font-weight:700; font-family:"Roboto Mono",monospace; color: var(--ink-soft); font-size:12px;
+  padding: 6px 10px;
+}
+.data-table tr.subtotal-row td:first-child{ font-family:inherit; }
+
+/* ---------- Role filter buttons ---------- */
+.role-filter-row{
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  padding: 0 0 14px;
+}
+.role-filter-label{ font-size:12px; color:var(--ink-faint); flex-shrink:0; }
+.role-filter-buttons{ display:flex; gap:6px; flex-wrap:wrap; }
+.role-btn{
+  appearance:none; border:1px solid var(--line); background:#fdfcf9;
+  padding: 5px 13px; font-family:inherit; font-size:12px; font-weight:500;
+  color:var(--ink-soft); cursor:pointer; border-radius: 999px;
+}
+.role-btn:hover{ border-color: var(--brick); }
+.role-btn.active{ background: var(--navy); border-color:var(--navy); color:#fff; }
+
+/* ---------- Import panel ---------- */
+.import-panel{ margin-bottom: 4px; }
+.import-dropzone{
+  border: 2px dashed var(--line); border-radius: var(--radius);
+  padding: 22px 20px; display:flex; align-items:center; gap:16px;
+  cursor:pointer; background:#fdfcf9; transition: border-color .15s, background .15s;
+}
+.import-dropzone:hover, .import-dropzone.dragover{
+  border-color: var(--brick); background: var(--brick-soft);
+}
+.import-dropzone-icon{ font-size:28px; flex-shrink:0; }
+.import-dropzone-text{ display:flex; flex-direction:column; gap:2px; font-size:13px; color: var(--ink-soft); }
+.import-dropzone-text strong{ color: var(--ink); font-size:13.5px; }
+.import-dropzone-text span{ font-size:11.5px; color:var(--ink-faint); }
+.import-status{ margin-top:12px; font-size:12.5px; }
+.import-status:empty{ display:none; }
+.import-status-line{
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  padding: 10px 14px; border-radius: var(--radius); background:#eef1f5;
+  border:1px solid var(--line);
+}
+.import-status-line.error{ background: var(--down-soft); border-color:#e0b8ac; color:var(--down); }
+.import-status-line.success{ background: var(--up-soft); border-color:#bfe0cc; }
+.import-badge{
+  font-family:"Roboto Mono",monospace; font-weight:700; font-size:12px;
+  padding:2px 9px; border-radius:999px; background:#fff; border:1px solid var(--line);
+}
+.import-unmatched{ margin-top:8px; font-size:11.5px; color: var(--ink-faint); }
+.import-unmatched b{ color: var(--down); }
+
+/* ---------- Detail button ---------- */
+.detail-btn{
+  appearance:none; border:1px solid var(--line); background:#fdfcf9;
+  color: var(--brick); font-family:inherit; font-size:10.5px; font-weight:600;
+  padding: 2px 8px; border-radius: 999px; cursor:pointer; margin-left:6px;
+  vertical-align:middle;
+}
+.detail-btn:hover{ background: var(--brick); color:#fff; border-color:var(--brick); }
+
+/* ---------- Detail modal ---------- */
+.modal-overlay{
+  position:fixed; inset:0; background: rgba(28,36,48,0.55);
+  display:flex; align-items:center; justify-content:center; z-index:1000;
+  padding: 24px;
+}
+.modal-box{
+  background: var(--paper); width: min(960px, 100%); max-height: 88vh;
+  border-radius: 4px; box-shadow: 0 12px 40px rgba(0,0,0,0.3);
+  display:flex; flex-direction:column; overflow:hidden;
+}
+.modal-head{
+  display:flex; align-items:center; justify-content:space-between;
+  padding: 16px 22px; background: var(--navy); color:#fff; flex-shrink:0;
+}
+.modal-head h2{ margin:0; font-size:15px; font-weight:700; }
+.modal-close{
+  appearance:none; border:none; background:transparent; color:#fff;
+  font-size:16px; cursor:pointer; padding:4px 8px; opacity:.8;
+}
+.modal-close:hover{ opacity:1; }
+.modal-body{ padding: 20px 20px 28px; overflow-y:auto; }
+.modal-body .data-table{ font-size:12px; }
+
+.detail-summary-bar{
+  display:grid; grid-template-columns: 1fr 1fr 1fr; gap:10px; margin-bottom:20px;
+}
+.ds-cell{
+  background:#fff; border:1px solid var(--line); border-radius:var(--radius);
+  padding:10px 14px; text-align:center;
+}
+.ds-cell.total{ background: var(--navy); border-color:var(--navy); color:#fff; }
+.ds-label{ font-size:11px; color:var(--ink-faint); margin-bottom:4px; }
+.ds-cell.total .ds-label{ color:rgba(255,255,255,0.65); }
+.ds-val{ font-family:"Roboto Mono",monospace; font-weight:700; font-size:19px; }
+.ds-max{ font-size:11px; font-weight:400; color:var(--ink-faint); }
+.ds-cell.total .ds-max{ color:rgba(255,255,255,0.6); }
+
+.detail-section-title{
+  font-size:13px; font-weight:700; margin: 22px 0 10px; padding-bottom:6px;
+  border-bottom: 2px solid var(--navy); color: var(--navy);
+}
+.detail-item-list{ display:flex; flex-direction:column; gap:12px; }
+.detail-item{
+  background:#fff; border:1px solid var(--line); border-radius:var(--radius);
+  padding: 12px 16px;
+}
+.detail-item-head{
+  display:flex; align-items:baseline; gap:10px; flex-wrap:wrap;
+  margin-bottom:8px; padding-bottom:8px; border-bottom:1px dashed var(--line);
+}
+.detail-item-no{
+  font-size:10.5px; font-weight:700; color:#fff; background:var(--brick);
+  padding:2px 8px; border-radius:999px; flex-shrink:0;
+}
+.detail-item-title{ font-weight:700; font-size:13px; flex:1; min-width:120px; }
+.detail-item-weight{ font-size:11px; color:var(--ink-faint); }
+.detail-item-score{ font-family:"Roboto Mono",monospace; font-weight:700; font-size:13px; color:var(--navy); }
+.detail-row{ margin-bottom:8px; }
+.detail-label{ font-size:11px; color:var(--ink-faint); font-weight:600; margin-bottom:2px; }
+.detail-text{ font-size:12.5px; line-height:1.7; white-space:normal; }
+.detail-text.small{ font-size:11.5px; color:var(--ink-soft); }
+.detail-eval-row{
+  display:flex; gap:18px; margin-top:8px; padding-top:8px;
+  border-top:1px dashed var(--line); font-size:12px; align-items:center;
+}
+.detail-empty{ font-size:12px; color:var(--ink-faint); padding:10px 0; }
+
+.grade-tag{
+  display:inline-flex; align-items:center; justify-content:center;
+  width:20px; height:20px; border-radius:50%; font-weight:700; font-size:11.5px;
+  margin-left:4px; background:#eee; color:var(--ink-soft);
+}
+.gtag-a{ background:#e4f2e9; color:#1f7a4d; }
+.gtag-b{ background:#eef1f5; color:#22364f; }
+.gtag-c{ background:#fdf6ee; color:#a8783a; }
+.gtag-d{ background:#f6e6e1; color:#a8462f; }
+.gtag-e{ background:#f6e6e1; color:#8f2c1a; }
+.data-table tfoot td{
+  font-weight:700; border-top:2px solid var(--navy); border-bottom:none;
+  background:#eef1f5; font-family:"Roboto Mono",monospace;
+}
+.data-table th.sortable-col{cursor:pointer; user-select:none;}
+.data-table th.sortable-col:hover{ background: var(--navy-2); }
+.sort-arrow{opacity:.55; font-size:10px; margin-left:3px;}
+
+.pos{color: var(--up); font-weight:600;}
+.neg{color: var(--down); font-weight:600;}
+.zero{color: var(--ink-faint);}
+
+.tag{
+  display:inline-block; font-size:10.5px; padding:2px 7px; border-radius:20px;
+  font-weight:600; letter-spacing:.02em;
+}
+.tag.up{ background:var(--up-soft); color:var(--up); }
+.tag.down{ background:var(--down-soft); color:var(--down); }
+.tag.flat{ background:#eee; color:var(--ink-faint); }
+
+/* ---------- Subtabs ---------- */
+.subtabs{ display:flex; gap:8px; }
+.subtab-btn{
+  appearance:none; border:1px solid var(--line); background:#fff;
+  padding: 9px 18px; font-family:inherit; font-size:13px; font-weight:500;
+  color:var(--ink-soft); cursor:pointer; border-radius: 999px;
+}
+.subtab-btn.active{ background: var(--brick); border-color:var(--brick); color:#fff; }
+
+/* ---------- Roster head ---------- */
+.roster-head{ align-items:center; }
+.roster-controls{ display:flex; gap:8px; }
+.roster-controls input, .roster-controls select{
+  font-family:inherit; font-size:12.5px; padding:7px 10px;
+  border:1px solid var(--line); border-radius:var(--radius); background:#fdfcf9;
+}
+.roster-controls input{ width:200px; }
+
+/* ---------- Master tables ---------- */
+.notice-panel{
+  background:#fdf6ee; border-color:#e6cfa8; font-size:12.8px; color:var(--ink-soft);
+  line-height:1.7;
+}
+.master-block{ display:flex; flex-direction:column; gap:18px; margin-top:18px; }
+.master-role-panel{
+  background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+  box-shadow:var(--shadow); padding:16px 18px;
+}
+.master-role-panel h3{
+  font-size:13px; margin:0 0 10px; padding-bottom:8px; border-bottom:1px solid var(--line);
+  display:flex; align-items:center; gap:8px;
+}
+.master-role-panel h3 .cat-chip{
+  font-size:10.5px; background:var(--navy); color:#fff; padding:2px 8px; border-radius:20px;
+  font-weight:600;
+}
+.master-table{ width:100%; border-collapse:collapse; font-size:12px; }
+.master-table th{
+  background:#f1efe9; padding:6px 8px; font-weight:600; text-align:right; white-space:nowrap;
+  border-bottom:1px solid var(--line);
+}
+.master-table th:first-child, .master-table td:first-child{ text-align:center; }
+.master-table td{ padding:4px 6px; border-bottom:1px solid #f0eee8; text-align:right; }
+.master-table input{
+  width:78px; text-align:right; font-family:"Roboto Mono",monospace; font-size:12px;
+  border:1px solid var(--line); border-radius:2px; padding:4px 6px; background:#fdfcf9;
+}
+.master-table td.total-cell{
+  font-family:"Roboto Mono",monospace; font-weight:700; color:var(--navy);
+}
+.master-grid-wrap{ overflow-x:auto; }
+
+.recalc-bar{
+  position:sticky; bottom:0; margin-top:4px;
+  display:flex; align-items:center; gap:14px;
+  background: rgba(243,241,235,0.94); backdrop-filter: blur(2px);
+  padding: 12px 0;
+}
+.primary-btn{
+  appearance:none; border:none; background: var(--brick); color:#fff;
+  font-family:inherit; font-weight:700; font-size:13.5px; padding:11px 22px;
+  border-radius: var(--radius); cursor:pointer;
+}
+.primary-btn:hover{ background:#8f3a26; }
+.recalc-status{ font-size:12px; color: var(--up); font-weight:600; opacity:0; transition:opacity .2s; }
+.recalc-status.show{ opacity:1; }
+
+.app-footer{
+  margin-top: 40px; padding-top:16px; border-top:1px solid var(--line);
+  font-size:11px; color: var(--ink-faint); text-align:center;
+}
+
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">千</div>
+      <div class="brand-text">
+        <div class="brand-title">考課後 人件費シミュレーション</div>
+        <div class="brand-sub">2025年度下期 評価会議資料　プロトタイプ v0.1</div>
+      </div>
+    </div>
+    <nav class="main-nav" id="mainNav">
+      <button class="nav-btn active" data-view="dashboard">ダッシュボード</button>
+      <button class="nav-btn" data-view="roster">考課一覧</button>
+      <button class="nav-btn" data-view="master">給与テーブル マスター</button>
+    </nav>
+  </header>
+
+  <main class="content">
+
+    <!-- ============ DASHBOARD VIEW ============ -->
+    <section class="view" id="view-dashboard">
+
+      <div class="summary-grid" id="summaryGrid"></div>
+
+      <div class="panel chart-panel">
+        <div class="panel-head">
+          <h2>会社別 月次人件費インパクト</h2>
+          <span class="panel-note">考課前（現行グレード） → 考課後（新グレード）の月額合計比較</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="companyChart"></canvas>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>グレード変動サマリー</h2>
+          <span class="panel-note">昇給・降給・変更なしの内訳（人数）／カードをタップで対象者一覧を表示</span>
+        </div>
+        <div class="breakdown-grid" id="breakdownGrid"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>部署・店舗別 人件費増減</h2>
+          <span class="panel-note">部署・店舗ごとの月額合計（考課前 → 考課後）</span>
+        </div>
+        <div class="table-wrap tall">
+          <table class="data-table" id="deptTotalsTable">
+            <thead>
+              <tr><th>会社</th><th>部署・所属</th><th class="num">人数</th><th class="num">現給与合計</th><th class="num">考課後給与合計</th><th class="num">差額</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ============ ROSTER VIEW ============ -->
+    <section class="view hidden" id="view-roster">
+
+      <div class="panel import-panel">
+        <div class="panel-head">
+          <h2>評価CSV取込</h2>
+          <span class="panel-note">評価システムからの出力CSVをドロップすると、従業員番号または氏名で突合し最終評価を反映します</span>
+        </div>
+        <div class="import-dropzone" id="importDropzone">
+          <div class="import-dropzone-icon">📄</div>
+          <div class="import-dropzone-text">
+            <strong>ここにCSVファイルをドラッグ＆ドロップ</strong>
+            <span>またはクリックしてファイルを選択</span>
+          </div>
+          <input type="file" id="importFileInput" accept=".csv" hidden>
+        </div>
+        <div class="import-status" id="importStatus"></div>
+      </div>
+
+      <div class="subtabs" id="rosterTabs">
+        <button class="subtab-btn active" data-company="STORE">千房株式会社</button>
+        <button class="subtab-btn" data-company="HD">千房HD(株)</button>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head roster-head">
+          <h2 id="rosterTitle">千房株式会社 考課一覧</h2>
+          <div class="roster-controls">
+            <input type="text" id="rosterSearch" placeholder="氏名・所属で検索…">
+            <select id="rosterFilter">
+              <option value="all">すべて</option>
+              <option value="up">昇給のみ</option>
+              <option value="down">降給のみ</option>
+              <option value="flat">変更なし</option>
+            </select>
+          </div>
+        </div>
+        <div class="role-filter-row">
+          <span class="role-filter-label">役職で絞り込み（考課前ベース）:</span>
+          <div class="role-filter-buttons" id="roleFilterButtons"></div>
+        </div>
+        <div class="table-wrap tall">
+          <table class="data-table sortable" id="rosterTable">
+            <thead>
+              <tr>
+                <th data-key="dept">部署・所属</th>
+                <th data-key="name">氏名</th>
+                <th data-key="current_role">現役職</th>
+                <th data-key="current_rank" class="num">現ランク</th>
+                <th data-key="score" class="num">得点</th>
+                <th data-key="eval_label">評価</th>
+                <th data-key="after_role">考課後役職</th>
+                <th data-key="after_rank" class="num">考課後ランク</th>
+                <th data-key="before_salary" class="num">現給与(月額)</th>
+                <th data-key="after_salary" class="num">考課後給与(月額)</th>
+                <th data-key="diff" class="num">差額</th>
+                <th data-key="comment">コメント</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+            <tfoot></tfoot>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ============ MASTER VIEW ============ -->
+    <section class="view hidden" id="view-master">
+
+      <div class="panel notice-panel">
+        <strong>マスターデータ管理</strong> — 千房HD(株)本社テーブルと千房株式会社 店舗テーブルは体系が異なるため、それぞれ別マスターとして管理します。単価・基本給・役職手当を編集後「再計算」を押すと、ダッシュボード・考課一覧の全数値に反映されます（このプロトタイプではブラウザ内のみで保持されます）。
+      </div>
+
+      <div class="subtabs" id="masterTabs">
+        <button class="subtab-btn active" data-master="hq">千房HD(株) 本社テーブル</button>
+        <button class="subtab-btn" data-master="store">千房株式会社 店舗テーブル</button>
+      </div>
+
+      <div id="masterHqPanel" class="master-block"></div>
+      <div id="masterStorePanel" class="master-block hidden"></div>
+
+      <div class="recalc-bar">
+        <button id="recalcBtn" class="primary-btn">マスターを保存して再計算する</button>
+        <span id="recalcStatus" class="recalc-status"></span>
+      </div>
+
+    </section>
+
+  </main>
+
+  <footer class="app-footer">
+    社外秘 — 千房ホールディングス株式会社 営業推進本部 / コーポレート戦略室　作成
+  </footer>
+
+</div>
+
+<div class="modal-overlay hidden" id="detailModalOverlay">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h2 id="detailModalTitle">評価詳細</h2>
+      <button class="modal-close" id="detailModalClose">✕</button>
+    </div>
+    <div class="modal-body" id="detailModalBody"></div>
+  </div>
+</div>
+
+<script id="app-data" type="application/json">{"employees": {"HD": [{"company": "千房HD(株)", "dept": "本部長", "empno": null, "name": "宮内 伸一", "current_grade_label": "部長級4", "score": null, "result": null, "after_grade_label": "部長級4", "comment": null, "before_salary": 672000, "before_key": "HQ/部長級/9", "after_salary": 672000, "after_key": "HQ/部長級/9", "diff": 0, "id": "hd-0"}, {"company": "千房HD(株)", "dept": "フランチャイズ事業部", "empno": "9000019", "name": "新田 浩二", "current_grade_label": "次長級1", "score": 64.8, "result": null, "after_grade_label": "次長級1", "comment": "2026年3月31日\n定年退職", "before_salary": 514000, "before_key": "HQ/次長級/3", "after_salary": 514000, "after_key": "HQ/次長級/3", "diff": 0, "id": "hd-1"}, {"company": "千房HD(株)", "dept": "フランチャイズ事業部", "empno": 9000315, "name": "船木 仁博", "current_grade_label": "課長級3", "score": 87.2, "result": "次長昇格希望", "after_grade_label": "次長1", "comment": null, "before_salary": 388000, "before_key": "HQ/課長級/5", "after_salary": 514000, "after_key": "HQ/次長級/3", "diff": 126000, "id": "hd-2"}, {"company": "千房HD(株)", "dept": "フランチャイズ事業部", "empno": null, "name": "和田 吉博", "current_grade_label": "課長代理1", "score": 84.8, "result": "UP", "after_grade_label": "課長代理2", "comment": null, "before_salary": 328000, "before_key": "HQ/課長代理級/1", "after_salary": 334000, "after_key": "HQ/課長代理級/3", "diff": 6000, "id": "hd-3"}, {"company": "千房HD(株)", "dept": "フランチャイズ事業部", "empno": "9000005", "name": "渡久地 貴子", "current_grade_label": "社員4級3", "score": 88.8, "result": null, "after_grade_label": "社員4級3", "comment": null, "before_salary": 330000, "before_key": "HQ/社員4級/3", "after_salary": 330000, "after_key": "HQ/社員4級/3", "diff": 0, "id": "hd-4"}, {"company": "千房HD(株)", "dept": "フランチャイズ事業部", "empno": "9000024", "name": "海野 健太郎", "current_grade_label": "社員1級9", "score": 85.6, "result": "UP", "after_grade_label": "社員1級10", "comment": null, "before_salary": 231600, "before_key": "HQ/社員1級/9", "after_salary": 234600, "after_key": "HQ/社員1級/10", "diff": 3000, "id": "hd-5"}, {"company": "千房HD(株)", "dept": "フードクリエイト事業部", "empno": 9000021, "name": "小川 博和", "current_grade_label": "部長級2", "score": 86, "result": null, "after_grade_label": "部長級2", "comment": null, "before_salary": 632000, "before_key": "HQ/部長級/5", "after_salary": 632000, "after_key": "HQ/部長級/5", "diff": 0, "id": "hd-6"}, {"company": "千房HD(株)", "dept": "フードクリエイト事業部", "empno": "9000025", "name": "小川 貴光", "current_grade_label": "次長級2", "score": 80.8, "result": "UP", "after_grade_label": "次長級3", "comment": null, "before_salary": 528000, "before_key": "HQ/次長級/5", "after_salary": 542000, "after_key": "HQ/次長級/7", "diff": 14000, "id": "hd-7"}, {"company": "千房HD(株)", "dept": "フードクリエイト事業部", "empno": "9000027", "name": "坂元 元", "current_grade_label": "課長級3", "score": 82.8, "result": "次長昇格希望", "after_grade_label": "課長4", "comment": "次長推薦であったが見送り", "before_salary": 388000, "before_key": "HQ/課長級/5", "after_salary": 396000, "after_key": "HQ/課長級/7", "diff": 8000, "id": "hd-8"}, {"company": "千房HD(株)", "dept": "フードクリエイト事業部", "empno": "9000103", "name": "川邊 怜史", "current_grade_label": "課長級1", "score": 76.8, "result": null, "after_grade_label": "課長級1", "comment": null, "before_salary": 372000, "before_key": "HQ/課長級/1", "after_salary": 372000, "after_key": "HQ/課長級/1", "diff": 0, "id": "hd-9"}, {"company": "千房HD(株)", "dept": "フードクリエイト事業部", "empno": 9000307, "name": "木野 秀人", "current_grade_label": "社員3級12", "score": 78.8, "result": null, "after_grade_label": "社員3級12", "comment": null, "before_salary": 321000, "before_key": "HQ/社員3級/12", "after_salary": 321000, "after_key": "HQ/社員3級/12", "diff": 0, "id": "hd-10"}, {"company": "千房HD(株)", "dept": "フードクリエイト事業部", "empno": 9000309, "name": "赤田 将也", "current_grade_label": "社員3級12", "score": 78, "result": "課長代理昇格希望", "after_grade_label": "課長代理1", "comment": null, "before_salary": 321000, "before_key": "HQ/社員3級/12", "after_salary": 328000, "after_key": "HQ/課長代理級/1", "diff": 7000, "id": "hd-11"}, {"company": "千房HD(株)", "dept": "フードクリエイト事業部", "empno": "9000059", "name": "平岡 奈津子", "current_grade_label": "社員3級5", "score": 79.4, "result": null, "after_grade_label": "社員3級5", "comment": null, "before_salary": 300000, "before_key": "HQ/社員3級/5", "after_salary": 300000, "after_key": "HQ/社員3級/5", "diff": 0, "id": "hd-12"}, {"company": "千房HD(株)", "dept": "フードクリエイト事業部", "empno": "9000271", "name": "桑原 英友", "current_grade_label": "社員2級2", "score": 72.8, "result": null, "after_grade_label": "社員2級2", "comment": null, "before_salary": 250000, "before_key": "HQ/社員2級/2", "after_salary": 250000, "after_key": "HQ/社員2級/2", "diff": 0, "id": "hd-13"}, {"company": "千房HD(株)", "dept": "フードクリエイト事業部", "empno": 9000316, "name": "矢追 ゆみ", "current_grade_label": "社員2級1", "score": 70, "result": null, "after_grade_label": "社員2級1", "comment": null, "before_salary": 247000, "before_key": "HQ/社員2級/1", "after_salary": 247000, "after_key": "HQ/社員2級/1", "diff": 0, "id": "hd-14"}, {"company": "千房HD(株)", "dept": "フードクリエイト事業部", "empno": "9000293", "name": "二俣 明日香", "current_grade_label": "社員2級2", "score": null, "result": null, "after_grade_label": "社員2級2", "comment": "2025年5月25日\nより休職中(産休)", "before_salary": 250000, "before_key": "HQ/社員2級/2", "after_salary": 250000, "after_key": "HQ/社員2級/2", "diff": 0, "id": "hd-15"}, {"company": "千房HD(株)", "dept": "フードクリエイト事業部", "empno": null, "name": "塙 晃介", "current_grade_label": "社員1級1", "score": 82.8, "result": "UP", "after_grade_label": "社員1級6", "comment": null, "before_salary": 207600, "before_key": "HQ/社員1級/1", "after_salary": 222600, "after_key": "HQ/社員1級/6", "diff": 15000, "id": "hd-16"}, {"company": "千房HD(株)", "dept": "グローバル事業部", "empno": null, "name": "山下 賢祐", "current_grade_label": "部長級2", "score": 61.6, "result": null, "after_grade_label": "部長級2", "comment": null, "before_salary": 632000, "before_key": "HQ/部長級/5", "after_salary": 632000, "after_key": "HQ/部長級/5", "diff": 0, "id": "hd-17"}, {"company": "千房HD(株)", "dept": "グローバル事業部", "empno": "9000081", "name": "堀内 昭宏", "current_grade_label": "次長級1", "score": 72, "result": "保留", "after_grade_label": "次長級1", "comment": null, "before_salary": 514000, "before_key": "HQ/次長級/3", "after_salary": 514000, "after_key": "HQ/次長級/3", "diff": 0, "id": "hd-18"}, {"company": "千房HD(株)", "dept": "グローバル事業部", "empno": "9000296", "name": "木洞 奎秉", "current_grade_label": "課長級2", "score": 80, "result": null, "after_grade_label": "課長級2", "comment": null, "before_salary": 380000, "before_key": "HQ/課長級/3", "after_salary": 380000, "after_key": "HQ/課長級/3", "diff": 0, "id": "hd-19"}, {"company": "千房HD(株)", "dept": "グローバル事業部", "empno": "9000258", "name": "逸見 霞", "current_grade_label": "社員3級4", "score": 87, "result": null, "after_grade_label": "社員3級4", "comment": null, "before_salary": 297000, "before_key": "HQ/社員3級/4", "after_salary": 297000, "after_key": "HQ/社員3級/4", "diff": 0, "id": "hd-20"}, {"company": "千房HD(株)", "dept": "グローバル事業部", "empno": null, "name": "吉盛 悠人", "current_grade_label": "社員3級7", "score": 60, "result": null, "after_grade_label": "社員3級7", "comment": null, "before_salary": 306000, "before_key": "HQ/社員3級/7", "after_salary": 306000, "after_key": "HQ/社員3級/7", "diff": 0, "id": "hd-21"}, {"company": "千房HD(株)", "dept": "グローバル事業部", "empno": 9000308, "name": "中西 聖理", "current_grade_label": "社員1級4", "score": 80, "result": "UP", "after_grade_label": "2級5", "comment": "主任基準まで引き上げ", "before_salary": 216600, "before_key": "HQ/社員1級/4", "after_salary": 259000, "after_key": "HQ/社員2級/5", "diff": 42400, "id": "hd-22"}, {"company": "千房HD(株)", "dept": "IZAKAYA事業部", "empno": "9000068", "name": "御代谷 慎二", "current_grade_label": "部長級2", "score": 88, "result": null, "after_grade_label": "部長級2", "comment": null, "before_salary": 632000, "before_key": "HQ/部長級/5", "after_salary": 632000, "after_key": "HQ/部長級/5", "diff": 0, "id": "hd-23"}, {"company": "千房HD(株)", "dept": "IZAKAYA事業部", "empno": null, "name": "河野 貴史", "current_grade_label": "MG1", "score": 80, "result": "UP", "after_grade_label": "MG2", "comment": null, "before_salary": 370000, "before_key": "MG/1", "after_salary": 375000, "after_key": "MG/2", "diff": 5000, "id": "hd-24"}, {"company": "千房HD(株)", "dept": "いやさか", "empno": "0015497", "name": "上野山 育憲", "current_grade_label": "主任(A)1", "score": 65.6, "result": null, "after_grade_label": "主任(A)1", "comment": null, "before_salary": 259000, "before_key": "A/主任/1", "after_salary": 259000, "after_key": "A/主任/1", "diff": 0, "id": "hd-25"}, {"company": "千房HD(株)", "dept": "いやさか", "empno": "7030113", "name": "アディカリ マニス", "current_grade_label": "一般社員(A)2", "score": 94.4, "result": "主任昇格", "after_grade_label": "主任1", "comment": null, "before_salary": 234000, "before_key": "A/一般社員/2", "after_salary": 259000, "after_key": "A/主任/1", "diff": 25000, "id": "hd-26"}, {"company": "千房HD(株)", "dept": "いやさか", "empno": null, "name": "マガラティ ビベック", "current_grade_label": "一般社員(A)1", "score": 83.6, "result": "自動昇給", "after_grade_label": "一般社員(A)1（解析不可のため据置）", "comment": "新入社員との差を考慮", "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 231000, "after_key": "A/一般社員/1", "diff": 0, "id": "hd-27"}, {"company": "千房HD(株)", "dept": "いやさか", "empno": null, "name": "クンワール カマル", "current_grade_label": "一般社員(A)1", "score": 78, "result": "自動昇給", "after_grade_label": "一般社員(A)1（解析不可のため据置）", "comment": "新入社員との差を考慮", "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 231000, "after_key": "A/一般社員/1", "diff": 0, "id": "hd-28"}, {"company": "千房HD(株)", "dept": "ときわ", "empno": "7030075", "name": "チャド カラン", "current_grade_label": "一般社員(A)2", "score": 96.8, "result": "主任昇格", "after_grade_label": "主任1", "comment": null, "before_salary": 234000, "before_key": "A/一般社員/2", "after_salary": 259000, "after_key": "A/主任/1", "diff": 25000, "id": "hd-29"}, {"company": "千房HD(株)", "dept": "すみ𠮷", "empno": null, "name": "藤原 潤", "current_grade_label": "MG3", "score": null, "result": null, "after_grade_label": "MG3", "comment": "4月末退職予定", "before_salary": 380000, "before_key": "MG/3", "after_salary": 380000, "after_key": "MG/3", "diff": 0, "id": "hd-30"}, {"company": "千房HD(株)", "dept": "すみ𠮷", "empno": null, "name": "新田 幸司", "current_grade_label": "店長1", "score": 80.2, "result": "UP", "after_grade_label": "店長2", "comment": null, "before_salary": 302000, "before_key": "A/店長/1", "after_salary": 305000, "after_key": "A/店長/2", "diff": 3000, "id": "hd-31"}, {"company": "千房HD(株)", "dept": "本部長", "empno": null, "name": "森山 卓馬", "current_grade_label": "部長級3", "score": null, "result": null, "after_grade_label": "部長級3", "comment": null, "before_salary": 652000, "before_key": "HQ/部長級/7", "after_salary": 652000, "after_key": "HQ/部長級/7", "diff": 0, "id": "hd-32"}, {"company": "千房HD(株)", "dept": "次長", "empno": null, "name": "中筋 和仁", "current_grade_label": "次長級4", "score": 68.4, "result": "部長昇格希望", "after_grade_label": "次長5", "comment": "森山本部長に代わる働きが足りないという判断", "before_salary": 556000, "before_key": "HQ/次長級/9", "after_salary": 570000, "after_key": "HQ/次長級/11", "diff": 14000, "id": "hd-33"}, {"company": "千房HD(株)", "dept": "本部長兼人財開発担当", "empno": null, "name": "小山 佳昭", "current_grade_label": "部長級3", "score": null, "result": null, "after_grade_label": "部長級3", "comment": null, "before_salary": 652000, "before_key": "HQ/部長級/7", "after_salary": 652000, "after_key": "HQ/部長級/7", "diff": 0, "id": "hd-34"}, {"company": "千房HD(株)", "dept": "ブランドコミュニケーション担当", "empno": null, "name": "冨山 忠宏", "current_grade_label": "次長級5", "score": 71.6, "result": null, "after_grade_label": "次長級5", "comment": null, "before_salary": 570000, "before_key": "HQ/次長級/11", "after_salary": 570000, "after_key": "HQ/次長級/11", "diff": 0, "id": "hd-35"}, {"company": "千房HD(株)", "dept": "マーケティングチーム", "empno": null, "name": "河田 勉", "current_grade_label": "次長級1", "score": 90, "result": "UP", "after_grade_label": "次長2", "comment": null, "before_salary": 514000, "before_key": "HQ/次長級/3", "after_salary": 528000, "after_key": "HQ/次長級/5", "diff": 14000, "id": "hd-36"}, {"company": "千房HD(株)", "dept": "商品企画担当", "empno": null, "name": "内藤 寛", "current_grade_label": "次長級1", "score": 84.4, "result": "UP", "after_grade_label": "次長2", "comment": null, "before_salary": 514000, "before_key": "HQ/次長級/3", "after_salary": 528000, "after_key": "HQ/次長級/5", "diff": 14000, "id": "hd-37"}, {"company": "千房HD(株)", "dept": "商品企画担当", "empno": null, "name": "櫻木 亮太", "current_grade_label": "社員2級3", "score": 81.2, "result": "UP", "after_grade_label": "社員2級4", "comment": null, "before_salary": 253000, "before_key": "HQ/社員2級/3", "after_salary": 256000, "after_key": "HQ/社員2級/4", "diff": 3000, "id": "hd-38"}, {"company": "千房HD(株)", "dept": "店舗開発担当", "empno": null, "name": "津﨑 卓也", "current_grade_label": "課長代理級5", "score": 85.2, "result": "課長昇格希望", "after_grade_label": "課長1", "comment": null, "before_salary": 352000, "before_key": "HQ/課長代理級/9", "after_salary": 372000, "after_key": "HQ/課長級/1", "diff": 20000, "id": "hd-39"}, {"company": "千房HD(株)", "dept": "制作担当", "empno": null, "name": "松下 光", "current_grade_label": "社員3級4", "score": 71.6, "result": null, "after_grade_label": "社員3級4", "comment": null, "before_salary": 297000, "before_key": "HQ/社員3級/4", "after_salary": 297000, "after_key": "HQ/社員3級/4", "diff": 0, "id": "hd-40"}, {"company": "千房HD(株)", "dept": "制作担当", "empno": null, "name": "伊藤 梓", "current_grade_label": "社員3級1", "score": 86.8, "result": "UP", "after_grade_label": "社員3級2", "comment": null, "before_salary": 288000, "before_key": "HQ/社員3級/1", "after_salary": 291000, "after_key": "HQ/社員3級/2", "diff": 3000, "id": "hd-41"}, {"company": "千房HD(株)", "dept": "広報担当", "empno": null, "name": "松浦 さくら", "current_grade_label": "社員2級5", "score": 73.2, "result": null, "after_grade_label": "社員2級5", "comment": null, "before_salary": 259000, "before_key": "HQ/社員2級/5", "after_salary": 259000, "after_key": "HQ/社員2級/5", "diff": 0, "id": "hd-42"}, {"company": "千房HD(株)", "dept": "経理部", "empno": "9000007", "name": "金山 初枝", "current_grade_label": "社員4級4", "score": 88.4, "result": "UP", "after_grade_label": "社員4級5", "comment": null, "before_salary": 333000, "before_key": "HQ/社員4級/4", "after_salary": 336000, "after_key": "HQ/社員4級/5", "diff": 3000, "id": "hd-43"}, {"company": "千房HD(株)", "dept": "経理部", "empno": "9000008", "name": "森野 佳子", "current_grade_label": "社員4級4", "score": 89.8, "result": "UP", "after_grade_label": "社員4級5", "comment": null, "before_salary": 333000, "before_key": "HQ/社員4級/4", "after_salary": 336000, "after_key": "HQ/社員4級/5", "diff": 3000, "id": "hd-44"}, {"company": "千房HD(株)", "dept": "経理部", "empno": "9000011", "name": "北井 陽子", "current_grade_label": "社員3級4", "score": null, "result": null, "after_grade_label": "社員3級4", "comment": null, "before_salary": 297000, "before_key": "HQ/社員3級/4", "after_salary": 297000, "after_key": "HQ/社員3級/4", "diff": 0, "id": "hd-45"}, {"company": "千房HD(株)", "dept": "経理部", "empno": null, "name": "中西 恵美", "current_grade_label": "社員2級8", "score": 91.6, "result": "UP", "after_grade_label": "社員2級9", "comment": null, "before_salary": 268000, "before_key": "HQ/社員2級/8", "after_salary": 271000, "after_key": "HQ/社員2級/9", "diff": 3000, "id": "hd-46"}, {"company": "千房HD(株)", "dept": "総務部", "empno": 9000013, "name": "山﨑 幸治", "current_grade_label": "部長級1", "score": 80.4, "result": null, "after_grade_label": "部長級1", "comment": null, "before_salary": 612000, "before_key": "HQ/部長級/3", "after_salary": 612000, "after_key": "HQ/部長級/3", "diff": 0, "id": "hd-47"}, {"company": "千房HD(株)", "dept": "総務部", "empno": "9000012", "name": "安藤 みどり", "current_grade_label": "課長級4", "score": 73.6, "result": null, "after_grade_label": "課長級4", "comment": "2026年3月31日\n定年退職", "before_salary": 396000, "before_key": "HQ/課長級/7", "after_salary": 396000, "after_key": "HQ/課長級/7", "diff": 0, "id": "hd-48"}, {"company": "千房HD(株)", "dept": "総務部", "empno": "9000200", "name": "山本 真司", "current_grade_label": "課長代理級1", "score": 71.8, "result": null, "after_grade_label": "課長代理級1", "comment": null, "before_salary": 328000, "before_key": "HQ/課長代理級/1", "after_salary": 328000, "after_key": "HQ/課長代理級/1", "diff": 0, "id": "hd-49"}, {"company": "千房HD(株)", "dept": "総務部", "empno": "9000236", "name": "肥後 武", "current_grade_label": "社員2級11", "score": 91, "result": null, "after_grade_label": "社員2級11", "comment": null, "before_salary": 277000, "before_key": "HQ/社員2級/11", "after_salary": 277000, "after_key": "HQ/社員2級/11", "diff": 0, "id": "hd-50"}, {"company": "千房HD(株)", "dept": "総務部", "empno": 9000311, "name": "藤井 智穂", "current_grade_label": "社員2級1", "score": 82.6, "result": "UP", "after_grade_label": "社員2級2", "comment": null, "before_salary": 247000, "before_key": "HQ/社員2級/1", "after_salary": 250000, "after_key": "HQ/社員2級/2", "diff": 3000, "id": "hd-51"}, {"company": "千房HD(株)", "dept": "IT戦略部", "empno": 9000015, "name": "村岡 知彦", "current_grade_label": "次長級1", "score": 86.4, "result": null, "after_grade_label": "次長級1", "comment": null, "before_salary": 514000, "before_key": "HQ/次長級/3", "after_salary": 514000, "after_key": "HQ/次長級/3", "diff": 0, "id": "hd-52"}, {"company": "千房HD(株)", "dept": "秘書室", "empno": 9000009, "name": "重光 由美", "current_grade_label": "課長級1", "score": null, "result": null, "after_grade_label": "課長級1", "comment": null, "before_salary": 372000, "before_key": "HQ/課長級/1", "after_salary": 372000, "after_key": "HQ/課長級/1", "diff": 0, "id": "hd-53"}, {"company": "千房HD(株)", "dept": "秘書室", "empno": null, "name": "大友 路子", "current_grade_label": "社員3級4", "score": 82, "result": "UP", "after_grade_label": "社員3級5", "comment": null, "before_salary": 297000, "before_key": "HQ/社員3級/4", "after_salary": 300000, "after_key": "HQ/社員3級/5", "diff": 3000, "id": "hd-54"}, {"company": "千房HD(株)", "dept": "HRソリューションチーム", "empno": null, "name": "前岡 楓", "current_grade_label": "社員2級10", "score": 85.2, "result": "UP", "after_grade_label": "社員2級11", "comment": null, "before_salary": 274000, "before_key": "HQ/社員2級/10", "after_salary": 277000, "after_key": "HQ/社員2級/11", "diff": 3000, "id": "hd-55"}], "STORE": [{"company": "千房株式会社", "dept": "第1エリア", "storeno": null, "name": "石垣 輔", "role": "MG", "category": "A", "current_grade_label": "MG7", "score": 81.6, "after_grade_label": "次長級1", "comment": "事故報告ー1", "before_salary": 400000, "before_key": "MG/7", "after_salary": 514000, "after_key": "HQ/次長級/3", "diff": 114000, "id": "st-0"}, {"company": "千房株式会社", "dept": "第2エリア", "storeno": null, "name": "岩田 結衣", "role": "MG", "category": "A", "current_grade_label": "MG2", "score": 81, "after_grade_label": "MG3", "comment": "事故報告ー1", "before_salary": 375000, "before_key": "MG/2", "after_salary": 380000, "after_key": "MG/3", "diff": 5000, "id": "st-1"}, {"company": "千房株式会社", "dept": "第3エリア", "storeno": null, "name": "西本 和也", "role": "MG", "category": "A", "current_grade_label": "MG1", "score": 63.400000000000006, "after_grade_label": "MG1", "comment": "事故報告ー1", "before_salary": 370000, "before_key": "MG/1", "after_salary": 370000, "after_key": "MG/1", "diff": 0, "id": "st-2"}, {"company": "千房株式会社", "dept": "第4エリア", "storeno": null, "name": "小野 利規", "role": "MG", "category": "A", "current_grade_label": "MG2", "score": 54.4, "after_grade_label": "MG1", "comment": null, "before_salary": 375000, "before_key": "MG/2", "after_salary": 370000, "after_key": "MG/1", "diff": -5000, "id": "st-3"}, {"company": "千房株式会社", "dept": "第5エリア", "storeno": null, "name": "小林 秀司", "role": "MG", "category": "A", "current_grade_label": "MG5", "score": 73.6, "after_grade_label": "次長級1", "comment": "事故報告ー1", "before_salary": 390000, "before_key": "MG/5", "after_salary": 514000, "after_key": "HQ/次長級/3", "diff": 124000, "id": "st-4"}, {"company": "千房株式会社", "dept": "第6エリア", "storeno": null, "name": "太田 廉", "role": "MG", "category": "A", "current_grade_label": "MG3", "score": 73.4, "after_grade_label": "MG3", "comment": "事故報告ー1", "before_salary": 380000, "before_key": "MG/3", "after_salary": 380000, "after_key": "MG/3", "diff": 0, "id": "st-5"}, {"company": "千房株式会社", "dept": "第7エリア", "storeno": null, "name": "山口 和真", "role": "MG", "category": "A", "current_grade_label": "MG2", "score": 48.2, "after_grade_label": "MG1", "comment": "事故報告ー1", "before_salary": 375000, "before_key": "MG/2", "after_salary": 370000, "after_key": "MG/1", "diff": -5000, "id": "st-6"}, {"company": "千房株式会社", "dept": "第8エリア", "storeno": null, "name": "原 敬規", "role": "MG", "category": "A", "current_grade_label": "MG1", "score": 71.8, "after_grade_label": "MG1", "comment": "事故報告ー2", "before_salary": 370000, "before_key": "MG/1", "after_salary": 370000, "after_key": "MG/1", "diff": 0, "id": "st-7"}, {"company": "千房株式会社", "dept": "本店", "storeno": 2, "name": "小山田 知弘", "role": "店長", "category": "A", "current_grade_label": "店長14", "score": 67.6, "after_grade_label": "店長14", "comment": "外国人労働時間減点2", "before_salary": 341000, "before_key": "A/店長/14", "after_salary": 341000, "after_key": "A/店長/14", "diff": 0, "id": "st-8"}, {"company": "千房株式会社", "dept": "八尾", "storeno": 5, "name": "兼田 善光", "role": "店長", "category": "B", "current_grade_label": "店長14", "score": 77.6, "after_grade_label": "14", "comment": null, "before_salary": 311000, "before_key": "B/店長/14", "after_salary": 311000, "after_key": "B/店長/14", "diff": 0, "id": "st-9"}, {"company": "千房株式会社", "dept": "京都", "storeno": 10, "name": "伊東 幸恵", "role": "店長", "category": "C", "current_grade_label": "店長7", "score": 85.4, "after_grade_label": "店長8", "comment": "事故報告減点1", "before_salary": 280000, "before_key": "C/店長/7", "after_salary": 283000, "after_key": "C/店長/8", "diff": 3000, "id": "st-10"}, {"company": "千房株式会社", "dept": "堺", "storeno": 13, "name": "香月 愛華", "role": "店長", "category": "B", "current_grade_label": "店長4", "score": 80, "after_grade_label": "店長5", "comment": "事故報告減点3", "before_salary": 281000, "before_key": "B/店長/4", "after_salary": 284000, "after_key": "B/店長/5", "diff": 3000, "id": "st-11"}, {"company": "千房株式会社", "dept": "有楽町", "storeno": 52, "name": "田中 博", "role": "店長", "category": "A", "current_grade_label": "店長5", "score": 66.8, "after_grade_label": "店長5", "comment": "外国人労働時間減点2", "before_salary": 314000, "before_key": "A/店長/5", "after_salary": 314000, "after_key": "A/店長/5", "diff": 0, "id": "st-12"}, {"company": "千房株式会社", "dept": "横浜店", "storeno": 53, "name": "瀬沼 亜弓", "role": "店長", "category": "A", "current_grade_label": "店長3", "score": 0, "after_grade_label": "3", "comment": null, "before_salary": 308000, "before_key": "A/店長/3", "after_salary": 308000, "after_key": "A/店長/3", "diff": 0, "id": "st-13"}, {"company": "千房株式会社", "dept": "あべの", "storeno": 59, "name": "林野 博志", "role": "店長", "category": "A", "current_grade_label": "店長9", "score": 58.2, "after_grade_label": "店長8", "comment": "お問い合わせ多数、改善なし 減点5", "before_salary": 326000, "before_key": "A/店長/9", "after_salary": 323000, "after_key": "A/店長/8", "diff": -3000, "id": "st-14"}, {"company": "千房株式会社", "dept": "池袋", "storeno": 64, "name": "栗田ちひろ", "role": "店長", "category": "C", "current_grade_label": "店長1", "score": 80, "after_grade_label": "店長2", "comment": "事故報告減点2", "before_salary": 262000, "before_key": "C/店長/1", "after_salary": 265000, "after_key": "C/店長/2", "diff": 3000, "id": "st-15"}, {"company": "千房株式会社", "dept": "名古屋", "storeno": 67, "name": "村上 寿幸", "role": "店長", "category": "A", "current_grade_label": "店長4", "score": 67.6, "after_grade_label": "店長4", "comment": null, "before_salary": 311000, "before_key": "A/店長/4", "after_salary": 311000, "after_key": "A/店長/4", "diff": 0, "id": "st-16"}, {"company": "千房株式会社", "dept": "有明", "storeno": 69, "name": "岡田 彩花", "role": "店長", "category": "A", "current_grade_label": "店長5", "score": 71.6, "after_grade_label": "店長5", "comment": null, "before_salary": 314000, "before_key": "A/店長/5", "after_salary": 314000, "after_key": "A/店長/5", "diff": 0, "id": "st-17"}, {"company": "千房株式会社", "dept": "ぷ北", "storeno": 102, "name": "濱田 一功", "role": "店長", "category": "A", "current_grade_label": "店長1", "score": 52.8, "after_grade_label": "店長1", "comment": null, "before_salary": 302000, "before_key": "A/店長/1", "after_salary": 302000, "after_key": "A/店長/1", "diff": 0, "id": "st-18"}, {"company": "千房株式会社", "dept": "ぷ都", "storeno": 103, "name": "梶浦 尚慶", "role": "店長", "category": "A", "current_grade_label": "店長3", "score": 61.8, "after_grade_label": "店長3", "comment": "事故報告減点5", "before_salary": 308000, "before_key": "A/店長/3", "after_salary": 308000, "after_key": "A/店長/3", "diff": 0, "id": "st-19"}, {"company": "千房株式会社", "dept": "ぷ日航", "storeno": 109, "name": "町頭 沙樹", "role": "店長", "category": "A", "current_grade_label": "店長5", "score": 61.6, "after_grade_label": "店長5", "comment": null, "before_salary": 314000, "before_key": "A/店長/5", "after_salary": 314000, "after_key": "A/店長/5", "diff": 0, "id": "st-20"}, {"company": "千房株式会社", "dept": "ビル", "storeno": 301, "name": "吉田 圭佑", "role": "店長", "category": "B", "current_grade_label": "店長2", "score": 80.6, "after_grade_label": "店長3", "comment": "外国人労働時間減点2", "before_salary": 275000, "before_key": "B/店長/2", "after_salary": 278000, "after_key": "B/店長/3", "diff": 3000, "id": "st-21"}, {"company": "千房株式会社", "dept": "甲子園", "storeno": 702, "name": "相澤 一眞", "role": "店長", "category": "B", "current_grade_label": "店長1", "score": 58.6, "after_grade_label": "店長1", "comment": "事故報告減点3", "before_salary": 272000, "before_key": "B/店長/1", "after_salary": 272000, "after_key": "B/店長/1", "diff": 0, "id": "st-22"}, {"company": "千房株式会社", "dept": "八尾", "storeno": 5, "name": "斉藤 瑠璃", "role": "主任", "category": "CD", "current_grade_label": "主任3", "score": 85.6, "after_grade_label": "主任4", "comment": null, "before_salary": 169000, "before_key": "CD/主任/3", "after_salary": 171200, "after_key": "CD/主任/4", "diff": 2200, "id": "st-23"}, {"company": "千房株式会社", "dept": "堺", "storeno": 13, "name": "生田 琢己", "role": "主任", "category": "B", "current_grade_label": "主任2", "score": 60.8, "after_grade_label": "主任2", "comment": "事故報告減点2", "before_salary": 242000, "before_key": "B/主任/2", "after_salary": 242000, "after_key": "B/主任/2", "diff": 0, "id": "st-24"}, {"company": "千房株式会社", "dept": "高槻", "storeno": 14, "name": "齊藤 宏美", "role": "主任", "category": "CD", "current_grade_label": "主任5", "score": 78.4, "after_grade_label": "主任5", "comment": null, "before_salary": 173400, "before_key": "CD/主任/5", "after_salary": 173400, "after_key": "CD/主任/5", "diff": 0, "id": "st-25"}, {"company": "千房株式会社", "dept": "曽根崎", "storeno": 15, "name": "氏田 美麗", "role": "主任", "category": "B", "current_grade_label": "主任3", "score": 73, "after_grade_label": "主任3", "comment": "事故報告減点1外国人労務減点2", "before_salary": 245000, "before_key": "B/主任/3", "after_salary": 245000, "after_key": "B/主任/3", "diff": 0, "id": "st-26"}, {"company": "千房株式会社", "dept": "恵比寿", "storeno": 34, "name": "上原 悠伸", "role": "主任", "category": "B", "current_grade_label": "主任1", "score": 70.4, "after_grade_label": "主任1", "comment": null, "before_salary": 239000, "before_key": "B/主任/1", "after_salary": 239000, "after_key": "B/主任/1", "diff": 0, "id": "st-27"}, {"company": "千房株式会社", "dept": "京橋", "storeno": 35, "name": "佐々木 明日香", "role": "主任", "category": "B", "current_grade_label": "主任4", "score": 60.8, "after_grade_label": "主任4", "comment": "事故報告減点4", "before_salary": 248000, "before_key": "B/主任/4", "after_salary": 248000, "after_key": "B/主任/4", "diff": 0, "id": "st-28"}, {"company": "千房株式会社", "dept": "ハービス", "storeno": 40, "name": "武冨 玲杏", "role": "主任", "category": "B", "current_grade_label": "主任1", "score": 78, "after_grade_label": "主任1", "comment": null, "before_salary": 239000, "before_key": "B/主任/1", "after_salary": 239000, "after_key": "B/主任/1", "diff": 0, "id": "st-29"}, {"company": "千房株式会社", "dept": "横浜店", "storeno": 53, "name": "秋山 沙矢香", "role": "主任", "category": "CD", "current_grade_label": "主任2", "score": 71.2, "after_grade_label": "主任2", "comment": null, "before_salary": 166800, "before_key": "CD/主任/2", "after_salary": 166800, "after_key": "CD/主任/2", "diff": 0, "id": "st-30"}, {"company": "千房株式会社", "dept": "立川", "storeno": 57, "name": "大枝 直也", "role": "主任", "category": "A", "current_grade_label": "主任1", "score": 63.6, "after_grade_label": "主任1", "comment": null, "before_salary": 259000, "before_key": "A/主任/1", "after_salary": 259000, "after_key": "A/主任/1", "diff": 0, "id": "st-31"}, {"company": "千房株式会社", "dept": "池袋", "storeno": 64, "name": "伊藤 ゆかり", "role": "主任", "category": "B", "current_grade_label": "主任1", "score": 70, "after_grade_label": "主任1", "comment": "事故報告減点2", "before_salary": 239000, "before_key": "B/主任/1", "after_salary": 239000, "after_key": "B/主任/1", "diff": 0, "id": "st-32"}, {"company": "千房株式会社", "dept": "JO", "storeno": 65, "name": "森 恵子", "role": "主任", "category": "B", "current_grade_label": "主任7", "score": 80, "after_grade_label": "主任8", "comment": null, "before_salary": 257000, "before_key": "B/主任/7", "after_salary": 260000, "after_key": "B/主任/8", "diff": 3000, "id": "st-33"}, {"company": "千房株式会社", "dept": "イクスピアリ", "storeno": 68, "name": "岩瀬 徳邦", "role": "主任", "category": "B", "current_grade_label": "主任3", "score": 74.8, "after_grade_label": "主任3", "comment": "事故報告減点2", "before_salary": 245000, "before_key": "B/主任/3", "after_salary": 245000, "after_key": "B/主任/3", "diff": 0, "id": "st-34"}, {"company": "千房株式会社", "dept": "イクスピアリ", "storeno": 68, "name": "前之園 佳世", "role": "主任", "category": "A", "current_grade_label": "主任2", "score": 80.8, "after_grade_label": "主任3", "comment": null, "before_salary": 262000, "before_key": "A/主任/2", "after_salary": 265000, "after_key": "A/主任/3", "diff": 3000, "id": "st-35"}, {"company": "千房株式会社", "dept": "有明", "storeno": 69, "name": "鹿嶋 裕樹菜", "role": "主任", "category": "A", "current_grade_label": "主任3", "score": 69.2, "after_grade_label": "主任3", "comment": null, "before_salary": 265000, "before_key": "A/主任/3", "after_salary": 265000, "after_key": "A/主任/3", "diff": 0, "id": "st-36"}, {"company": "千房株式会社", "dept": "各務原", "storeno": 71, "name": "大西 孝宜", "role": "主任", "category": "B", "current_grade_label": "主任1", "score": 66.6, "after_grade_label": "主任1", "comment": "事故報告減点1", "before_salary": 239000, "before_key": "B/主任/1", "after_salary": 239000, "after_key": "B/主任/1", "diff": 0, "id": "st-37"}, {"company": "千房株式会社", "dept": "ぷ南", "storeno": 101, "name": "髙木 雄太", "role": "主任", "category": "A", "current_grade_label": "主任1", "score": 63.6, "after_grade_label": "主任1", "comment": null, "before_salary": 259000, "before_key": "A/主任/1", "after_salary": 259000, "after_key": "A/主任/1", "diff": 0, "id": "st-38"}, {"company": "千房株式会社", "dept": "ぷ都", "storeno": 103, "name": "遠藤 陸", "role": "主任", "category": "A", "current_grade_label": "主任1", "score": 69.6, "after_grade_label": "主任1", "comment": null, "before_salary": 259000, "before_key": "A/主任/1", "after_salary": 259000, "after_key": "A/主任/1", "diff": 0, "id": "st-39"}, {"company": "千房株式会社", "dept": "ぷ大丸", "storeno": 111, "name": "髙野 恵子", "role": "主任", "category": "BD", "current_grade_label": "主任12", "score": 60.4, "after_grade_label": "主任12（解析不可のため据置）", "comment": "事故報告減点3", "before_salary": 192200, "before_key": "actual_current", "after_salary": 192200, "after_key": "actual_current", "diff": 0, "id": "st-40"}, {"company": "千房株式会社", "dept": "ぷ大丸", "storeno": 111, "name": "岸本 飛鳥", "role": "主任", "category": "A", "current_grade_label": "主任1", "score": 43.6, "after_grade_label": "主任1", "comment": "事故報告減点4", "before_salary": 259000, "before_key": "A/主任/1", "after_salary": 259000, "after_key": "A/主任/1", "diff": 0, "id": "st-41"}, {"company": "千房株式会社", "dept": "琥", "storeno": 112, "name": "植田 瞬", "role": "主任", "category": "A", "current_grade_label": "主任2", "score": 60.4, "after_grade_label": "主任2", "comment": null, "before_salary": 262000, "before_key": "A/主任/2", "after_salary": 262000, "after_key": "A/主任/2", "diff": 0, "id": "st-42"}, {"company": "千房株式会社", "dept": "ぷRetreat", "storeno": 113, "name": "西村 汐里", "role": "主任", "category": "A", "current_grade_label": "主任3", "score": 61.2, "after_grade_label": "主任3", "comment": null, "before_salary": 265000, "before_key": "A/主任/3", "after_salary": 265000, "after_key": "A/主任/3", "diff": 0, "id": "st-43"}, {"company": "千房株式会社", "dept": "ビル", "storeno": 301, "name": "吉村 亮佑", "role": "主任", "category": "A", "current_grade_label": "主任1", "score": 64, "after_grade_label": "主任1", "comment": null, "before_salary": 259000, "before_key": "A/主任/1", "after_salary": 259000, "after_key": "A/主任/1", "diff": 0, "id": "st-44"}, {"company": "千房株式会社", "dept": "ビル", "storeno": 301, "name": "城戸 愛実", "role": "主任", "category": "B", "current_grade_label": "主任1", "score": 80, "after_grade_label": "主任2", "comment": null, "before_salary": 239000, "before_key": "B/主任/1", "after_salary": 242000, "after_key": "B/主任/2", "diff": 3000, "id": "st-45"}, {"company": "千房株式会社", "dept": "本店", "storeno": 2, "name": "河村 駿", "role": "一般社員", "category": "B", "current_grade_label": "一般社員8", "score": 72.8, "after_grade_label": "一般社員8（解析不可のため据置）", "comment": null, "before_salary": 218600, "before_key": "actual_current", "after_salary": 218600, "after_key": "actual_current", "diff": 0, "id": "st-46"}, {"company": "千房株式会社", "dept": "本店", "storeno": 2, "name": "吉野 友翔", "role": "一般社員", "category": "A", "current_grade_label": "一般社員4", "score": 75.2, "after_grade_label": "一般社員4", "comment": null, "before_salary": 240000, "before_key": "A/一般社員/4", "after_salary": 240000, "after_key": "A/一般社員/4", "diff": 0, "id": "st-47"}, {"company": "千房株式会社", "dept": "本店", "storeno": 2, "name": "ティンザ―ウー", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 91.2, "after_grade_label": "一般社員2", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 234000, "after_key": "A/一般社員/2", "diff": 3000, "id": "st-48"}, {"company": "千房株式会社", "dept": "本店", "storeno": 2, "name": "犬石 喜一", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 60.4, "after_grade_label": "一般社員1", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 231000, "after_key": "A/一般社員/1", "diff": 0, "id": "st-49"}, {"company": "千房株式会社", "dept": "本店", "storeno": 2, "name": "サイ コー コー", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 70.8, "after_grade_label": "一般社員1", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 231000, "after_key": "A/一般社員/1", "diff": 0, "id": "st-50"}, {"company": "千房株式会社", "dept": "本店", "storeno": 2, "name": "グエン ティ リン", "role": "一般社員", "category": "A", "current_grade_label": "一般社員2", "score": 90.4, "after_grade_label": "一般社員3", "comment": null, "before_salary": 234000, "before_key": "A/一般社員/2", "after_salary": 237000, "after_key": "A/一般社員/3", "diff": 3000, "id": "st-51"}, {"company": "千房株式会社", "dept": "本店", "storeno": 2, "name": "サゥン ダジン テッ", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 72.4, "after_grade_label": "一般社員1", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 231000, "after_key": "A/一般社員/1", "diff": 0, "id": "st-52"}, {"company": "千房株式会社", "dept": "本店", "storeno": 2, "name": "バラヒ アザヤ", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 78, "after_grade_label": "一般社員1", "comment": "昇給対象外", "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 231000, "after_key": "A/一般社員/1", "diff": 0, "id": "st-53"}, {"company": "千房株式会社", "dept": "本店", "storeno": 2, "name": "神山 博之", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 89.2, "after_grade_label": "一般社員2", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 234000, "after_key": "A/一般社員/2", "diff": 3000, "id": "st-54"}, {"company": "千房株式会社", "dept": "八尾", "storeno": 5, "name": "吉永 詩", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 81.2, "after_grade_label": "一般社員1", "comment": "昇給対象外", "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 231000, "after_key": "A/一般社員/1", "diff": 0, "id": "st-55"}, {"company": "千房株式会社", "dept": "京都", "storeno": 10, "name": "中尾 優花", "role": "一般社員", "category": "CD", "current_grade_label": "一般社員7", "score": 74.4, "after_grade_label": "一般社員7（解析不可のため据置）", "comment": null, "before_salary": 149520, "before_key": "actual_current", "after_salary": 149520, "after_key": "actual_current", "diff": 0, "id": "st-56"}, {"company": "千房株式会社", "dept": "京都", "storeno": 10, "name": "新宅 香月", "role": "一般社員", "category": "B", "current_grade_label": "一般社員4", "score": 95.6, "after_grade_label": "一般社員4", "comment": "3月末退社", "before_salary": 230000, "before_key": "B/一般社員/4", "after_salary": 230000, "after_key": "B/一般社員/4", "diff": 0, "id": "st-57"}, {"company": "千房株式会社", "dept": "京都", "storeno": 10, "name": "城田 正紀", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 81.6, "after_grade_label": "一般社員2", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 234000, "after_key": "A/一般社員/2", "diff": 3000, "id": "st-58"}, {"company": "千房株式会社", "dept": "堺", "storeno": 13, "name": "難波 彩", "role": "一般社員", "category": "B", "current_grade_label": "一般社員4", "score": 79.8, "after_grade_label": "一般社員4", "comment": "無断欠勤複数回減点5", "before_salary": 230000, "before_key": "B/一般社員/4", "after_salary": 230000, "after_key": "B/一般社員/4", "diff": 0, "id": "st-59"}, {"company": "千房株式会社", "dept": "堺", "storeno": 13, "name": "有尾 彩良", "role": "一般社員", "category": "B", "current_grade_label": "一般社員3", "score": 82.8, "after_grade_label": "一般社員4", "comment": null, "before_salary": 227000, "before_key": "B/一般社員/3", "after_salary": 230000, "after_key": "B/一般社員/4", "diff": 3000, "id": "st-60"}, {"company": "千房株式会社", "dept": "堺", "storeno": 13, "name": "ナン トゥー トゥー サン", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 80.4, "after_grade_label": "一般社員2", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 234000, "after_key": "A/一般社員/2", "diff": 3000, "id": "st-61"}, {"company": "千房株式会社", "dept": "高槻", "storeno": 14, "name": "新井 颯人", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 77, "after_grade_label": "一般社員1", "comment": "遅刻が数回あった為 減点3", "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 231000, "after_key": "A/一般社員/1", "diff": 0, "id": "st-62"}, {"company": "千房株式会社", "dept": "高槻", "storeno": 14, "name": "ジェ-ンプラコーン ジェーンジラ", "role": "一般社員", "category": "B", "current_grade_label": "一般社員4", "score": 92, "after_grade_label": "一般社員5", "comment": null, "before_salary": 230000, "before_key": "B/一般社員/4", "after_salary": 233000, "after_key": "B/一般社員/5", "diff": 3000, "id": "st-63"}, {"company": "千房株式会社", "dept": "高槻", "storeno": 14, "name": "中村 穂乃香", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 80.8, "after_grade_label": "一般社員2", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 234000, "after_key": "A/一般社員/2", "diff": 3000, "id": "st-64"}, {"company": "千房株式会社", "dept": "曽根崎", "storeno": 15, "name": "東丸 瑞希", "role": "一般社員", "category": "A", "current_grade_label": "一般社員2", "score": 85.6, "after_grade_label": "一般社員3", "comment": null, "before_salary": 234000, "before_key": "A/一般社員/2", "after_salary": 237000, "after_key": "A/一般社員/3", "diff": 3000, "id": "st-65"}, {"company": "千房株式会社", "dept": "曽根崎", "storeno": 15, "name": "クンワール ナラヤン", "role": "一般社員", "category": "A", "current_grade_label": "一般社員2", "score": 65.2, "after_grade_label": "一般社員2", "comment": null, "before_salary": 234000, "before_key": "A/一般社員/2", "after_salary": 234000, "after_key": "A/一般社員/2", "diff": 0, "id": "st-66"}, {"company": "千房株式会社", "dept": "恵比寿", "storeno": 34, "name": "尾中 太一", "role": "一般社員", "category": "A", "current_grade_label": "一般社員5", "score": 69.6, "after_grade_label": "一般社員5", "comment": null, "before_salary": 243000, "before_key": "A/一般社員/5", "after_salary": 243000, "after_key": "A/一般社員/5", "diff": 0, "id": "st-67"}, {"company": "千房株式会社", "dept": "恵比寿", "storeno": 34, "name": "トートー ジン", "role": "一般社員", "category": "A", "current_grade_label": "一般社員3(1)", "score": 69.2, "after_grade_label": "一般社員3", "comment": null, "before_salary": 237000, "before_key": "A/一般社員/3", "after_salary": 237000, "after_key": "A/一般社員/3", "diff": 0, "id": "st-68"}, {"company": "千房株式会社", "dept": "恵比寿", "storeno": 34, "name": "イ テッ ゼイン ソー", "role": "一般社員", "category": "A", "current_grade_label": "一般社員3(1)", "score": 81.2, "after_grade_label": "一般社員4", "comment": null, "before_salary": 237000, "before_key": "A/一般社員/3", "after_salary": 240000, "after_key": "A/一般社員/4", "diff": 3000, "id": "st-69"}, {"company": "千房株式会社", "dept": "恵比寿", "storeno": 34, "name": "カン  ミン トゥー", "role": "一般社員", "category": "A", "current_grade_label": "一般社員3(1)", "score": 74.4, "after_grade_label": "一般社員3", "comment": null, "before_salary": 237000, "before_key": "A/一般社員/3", "after_salary": 237000, "after_key": "A/一般社員/3", "diff": 0, "id": "st-70"}, {"company": "千房株式会社", "dept": "京橋", "storeno": 35, "name": "城戸 将秀", "role": "一般社員", "category": "A", "current_grade_label": "一般社員2", "score": 86.4, "after_grade_label": "一般社員3", "comment": null, "before_salary": 234000, "before_key": "A/一般社員/2", "after_salary": 237000, "after_key": "A/一般社員/3", "diff": 3000, "id": "st-71"}, {"company": "千房株式会社", "dept": "ハービス", "storeno": 40, "name": "森田 教之", "role": "一般社員", "category": "B", "current_grade_label": "一般社員6", "score": 79.2, "after_grade_label": "一般社員6", "comment": null, "before_salary": 236000, "before_key": "B/一般社員/6", "after_salary": 236000, "after_key": "B/一般社員/6", "diff": 0, "id": "st-72"}, {"company": "千房株式会社", "dept": "ハービス", "storeno": 40, "name": "オーマーチャイン", "role": "一般社員", "category": "A", "current_grade_label": "一般社員2", "score": 85.2, "after_grade_label": "一般社員3", "comment": null, "before_salary": 234000, "before_key": "A/一般社員/2", "after_salary": 237000, "after_key": "A/一般社員/3", "diff": 3000, "id": "st-73"}, {"company": "千房株式会社", "dept": "ハービス", "storeno": 40, "name": "ティン ヤナン ウェイ", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 67.6, "after_grade_label": "一般社員1", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 231000, "after_key": "A/一般社員/1", "diff": 0, "id": "st-74"}, {"company": "千房株式会社", "dept": "有楽町", "storeno": 52, "name": "松田 楓", "role": "一般社員", "category": "A", "current_grade_label": "一般社員3", "score": 65.6, "after_grade_label": "一般社員3", "comment": null, "before_salary": 237000, "before_key": "A/一般社員/3", "after_salary": 237000, "after_key": "A/一般社員/3", "diff": 0, "id": "st-75"}, {"company": "千房株式会社", "dept": "有楽町", "storeno": 52, "name": "ケイ ティー ニェイン", "role": "一般社員", "category": "A", "current_grade_label": "一般社員3(1)", "score": 77.6, "after_grade_label": "一般社員3", "comment": null, "before_salary": 237000, "before_key": "A/一般社員/3", "after_salary": 237000, "after_key": "A/一般社員/3", "diff": 0, "id": "st-76"}, {"company": "千房株式会社", "dept": "有楽町", "storeno": 52, "name": "プー ゴーン チッ", "role": "一般社員", "category": "A", "current_grade_label": "一般社員3(1)", "score": 80.4, "after_grade_label": "一般社員4", "comment": null, "before_salary": 237000, "before_key": "A/一般社員/3", "after_salary": 240000, "after_key": "A/一般社員/4", "diff": 3000, "id": "st-77"}, {"company": "千房株式会社", "dept": "横浜店", "storeno": 53, "name": "内田 貴子", "role": "一般社員", "category": "C", "current_grade_label": "一般社員10(7)", "score": 80.8, "after_grade_label": "一般社員10(7)（解析不可のため据置）", "comment": null, "before_salary": 214600, "before_key": "actual_current", "after_salary": 214600, "after_key": "actual_current", "diff": 0, "id": "st-78"}, {"company": "千房株式会社", "dept": "横浜店", "storeno": 53, "name": "ウィンレーピョウマウ", "role": "一般社員", "category": "A", "current_grade_label": "一般社員3(1)", "score": 0, "after_grade_label": "3(1)", "comment": null, "before_salary": 237000, "before_key": "A/一般社員/3", "after_salary": 237000, "after_key": "A/一般社員/3", "diff": 0, "id": "st-79"}, {"company": "千房株式会社", "dept": "横浜店", "storeno": 53, "name": "アカミン", "role": "一般社員", "category": "A", "current_grade_label": "一般社員3(1)", "score": 0, "after_grade_label": "3(1)", "comment": null, "before_salary": 237000, "before_key": "A/一般社員/3", "after_salary": 237000, "after_key": "A/一般社員/3", "diff": 0, "id": "st-80"}, {"company": "千房株式会社", "dept": "立川", "storeno": 57, "name": "浅沼 優南", "role": "一般社員", "category": "B", "current_grade_label": "一般社員6(3)", "score": 77.6, "after_grade_label": "一般社員6", "comment": null, "before_salary": 236000, "before_key": "B/一般社員/6", "after_salary": 236000, "after_key": "B/一般社員/6", "diff": 0, "id": "st-81"}, {"company": "千房株式会社", "dept": "立川", "storeno": 57, "name": "高橋 颯太", "role": "一般社員", "category": "B", "current_grade_label": "一般社員6(2)", "score": 43.2, "after_grade_label": "一般社員5", "comment": null, "before_salary": 236000, "before_key": "B/一般社員/6", "after_salary": 233000, "after_key": "B/一般社員/5", "diff": -3000, "id": "st-82"}, {"company": "千房株式会社", "dept": "あべの", "storeno": 59, "name": "森 梓咲", "role": "一般社員", "category": "B", "current_grade_label": "一般社員5", "score": 70.8, "after_grade_label": "一般社員5", "comment": null, "before_salary": 233000, "before_key": "B/一般社員/5", "after_salary": 233000, "after_key": "B/一般社員/5", "diff": 0, "id": "st-83"}, {"company": "千房株式会社", "dept": "あべの", "storeno": 59, "name": "ニンヌテェー", "role": "一般社員", "category": "A", "current_grade_label": "一般社員2", "score": 80, "after_grade_label": "一般社員3", "comment": null, "before_salary": 234000, "before_key": "A/一般社員/2", "after_salary": 237000, "after_key": "A/一般社員/3", "diff": 3000, "id": "st-84"}, {"company": "千房株式会社", "dept": "あべの", "storeno": 59, "name": "ス ミャッ ヌェー", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 85.2, "after_grade_label": "一般社員2", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 234000, "after_key": "A/一般社員/2", "diff": 3000, "id": "st-85"}, {"company": "千房株式会社", "dept": "あべの", "storeno": 59, "name": "源藤 麻尋【古和田】", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 73.6, "after_grade_label": "一般社員1", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 231000, "after_key": "A/一般社員/1", "diff": 0, "id": "st-86"}, {"company": "千房株式会社", "dept": "あべの", "storeno": 59, "name": "藤内 柊登", "role": "一般社員", "category": "B", "current_grade_label": "一般社員3", "score": 70.8, "after_grade_label": "一般社員3", "comment": "昇給対象外", "before_salary": 227000, "before_key": "B/一般社員/3", "after_salary": 227000, "after_key": "B/一般社員/3", "diff": 0, "id": "st-87"}, {"company": "千房株式会社", "dept": "池袋", "storeno": 64, "name": "ミンテインチョウ", "role": "一般社員", "category": "A", "current_grade_label": "一般社員3(1)", "score": 68.4, "after_grade_label": "一般社員3", "comment": null, "before_salary": 237000, "before_key": "A/一般社員/3", "after_salary": 237000, "after_key": "A/一般社員/3", "diff": 0, "id": "st-88"}, {"company": "千房株式会社", "dept": "池袋", "storeno": 64, "name": "シュエ ヤディ ウー", "role": "一般社員", "category": "A", "current_grade_label": "一般社員3(1)", "score": 84.4, "after_grade_label": "一般社員4", "comment": null, "before_salary": 237000, "before_key": "A/一般社員/3", "after_salary": 240000, "after_key": "A/一般社員/4", "diff": 3000, "id": "st-89"}, {"company": "千房株式会社", "dept": "JO", "storeno": 65, "name": "村田 江理子", "role": "一般社員", "category": "B", "current_grade_label": "一般社員7", "score": 82.4, "after_grade_label": "一般社員7（解析不可のため据置）", "comment": "目標設定が低いため", "before_salary": 215600, "before_key": "actual_current", "after_salary": 215600, "after_key": "actual_current", "diff": 0, "id": "st-90"}, {"company": "千房株式会社", "dept": "JO", "storeno": 65, "name": "髙橋 彩華", "role": "一般社員", "category": "B", "current_grade_label": "一般社員  3(2）", "score": 57.4, "after_grade_label": "一般社員2", "comment": "当日欠勤5日以上", "before_salary": 227000, "before_key": "B/一般社員/3", "after_salary": 224000, "after_key": "B/一般社員/2", "diff": -3000, "id": "st-91"}, {"company": "千房株式会社", "dept": "JO", "storeno": 65, "name": "バーラティ ガネーシュ", "role": "一般社員", "category": "B", "current_grade_label": "一般社員3", "score": 79.2, "after_grade_label": "一般社員3", "comment": null, "before_salary": 227000, "before_key": "B/一般社員/3", "after_salary": 227000, "after_key": "B/一般社員/3", "diff": 0, "id": "st-92"}, {"company": "千房株式会社", "dept": "JO", "storeno": 65, "name": "ティン イ ライン", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 94.4, "after_grade_label": "一般社員2", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 234000, "after_key": "A/一般社員/2", "diff": 3000, "id": "st-93"}, {"company": "千房株式会社", "dept": "八王子", "storeno": 66, "name": "常石 陸", "role": "一般社員", "category": "A", "current_grade_label": "一般社員3(1)", "score": 72.4, "after_grade_label": "一般社員3", "comment": null, "before_salary": 237000, "before_key": "A/一般社員/3", "after_salary": 237000, "after_key": "A/一般社員/3", "diff": 0, "id": "st-94"}, {"company": "千房株式会社", "dept": "名古屋", "storeno": 67, "name": "堀内 来未", "role": "一般社員", "category": "A", "current_grade_label": "一般社員3", "score": 77.2, "after_grade_label": "一般社員3", "comment": null, "before_salary": 237000, "before_key": "A/一般社員/3", "after_salary": 237000, "after_key": "A/一般社員/3", "diff": 0, "id": "st-95"}, {"company": "千房株式会社", "dept": "名古屋", "storeno": 67, "name": "ジン ユーン ユーン テッ", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 65.2, "after_grade_label": "一般社員1", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 231000, "after_key": "A/一般社員/1", "diff": 0, "id": "st-96"}, {"company": "千房株式会社", "dept": "イクスピアリ", "storeno": 68, "name": "草階 楓", "role": "一般社員", "category": "C", "current_grade_label": "一般社員6", "score": 70.8, "after_grade_label": "一般社員6", "comment": null, "before_salary": 226000, "before_key": "C/一般社員/6", "after_salary": 226000, "after_key": "C/一般社員/6", "diff": 0, "id": "st-97"}, {"company": "千房株式会社", "dept": "イクスピアリ", "storeno": 68, "name": "イ イ カィン", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 82.4, "after_grade_label": "一般社員2", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 234000, "after_key": "A/一般社員/2", "diff": 3000, "id": "st-98"}, {"company": "千房株式会社", "dept": "有明", "storeno": 69, "name": "菊池 愛実", "role": "一般社員", "category": "B", "current_grade_label": "一般社員6(3)", "score": 92.8, "after_grade_label": "一般社員6(3)（解析不可のため据置）", "comment": null, "before_salary": 236000, "before_key": "B/一般社員/6", "after_salary": 236000, "after_key": "B/一般社員/6", "diff": 0, "id": "st-99"}, {"company": "千房株式会社", "dept": "有明", "storeno": 69, "name": "ヘイマーミョー", "role": "一般社員", "category": "A", "current_grade_label": "一般社員3", "score": 85.6, "after_grade_label": "一般社員4", "comment": null, "before_salary": 237000, "before_key": "A/一般社員/3", "after_salary": 240000, "after_key": "A/一般社員/4", "diff": 3000, "id": "st-100"}, {"company": "千房株式会社", "dept": "有明", "storeno": 69, "name": "ニンイトゥエ", "role": "一般社員", "category": "A", "current_grade_label": "一般社員3(2)", "score": 86.4, "after_grade_label": "一般社員4", "comment": null, "before_salary": 237000, "before_key": "A/一般社員/3", "after_salary": 240000, "after_key": "A/一般社員/4", "diff": 3000, "id": "st-101"}, {"company": "千房株式会社", "dept": "有明", "storeno": 69, "name": "ナインモーハン", "role": "一般社員", "category": "A", "current_grade_label": "一般社員3(1)", "score": 90.8, "after_grade_label": "一般社員4", "comment": null, "before_salary": 237000, "before_key": "A/一般社員/3", "after_salary": 240000, "after_key": "A/一般社員/4", "diff": 3000, "id": "st-102"}, {"company": "千房株式会社", "dept": "有明", "storeno": 69, "name": "テッ プー ゾー", "role": "一般社員", "category": "A", "current_grade_label": "一般社員3(1)", "score": 84, "after_grade_label": "一般社員4", "comment": null, "before_salary": 237000, "before_key": "A/一般社員/3", "after_salary": 240000, "after_key": "A/一般社員/4", "diff": 3000, "id": "st-103"}, {"company": "千房株式会社", "dept": "各務原", "storeno": 71, "name": "川戸 友菜", "role": "一般社員", "category": "CD", "current_grade_label": "一般社員8", "score": 0, "after_grade_label": "8", "comment": null, "before_salary": 151730, "before_key": "actual_current", "after_salary": 151730, "after_key": "actual_current", "diff": 0, "id": "st-104"}, {"company": "千房株式会社", "dept": "各務原", "storeno": 71, "name": "北川 昇英", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 38.2, "after_grade_label": "一般社員1", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 231000, "after_key": "A/一般社員/1", "diff": 0, "id": "st-105"}, {"company": "千房株式会社", "dept": "ぷ南", "storeno": 101, "name": "倉津 湧大", "role": "一般社員", "category": "B", "current_grade_label": "一般社員10", "score": 66, "after_grade_label": "一般社員10（解析不可のため据置）", "comment": null, "before_salary": 224600, "before_key": "actual_current", "after_salary": 224600, "after_key": "actual_current", "diff": 0, "id": "st-106"}, {"company": "千房株式会社", "dept": "ぷ南", "storeno": 101, "name": "亀山 義隆", "role": "一般社員", "category": "C", "current_grade_label": "一般社員7 (6)", "score": 62.4, "after_grade_label": "一般社員7 (6)（解析不可のため据置）", "comment": null, "before_salary": 205600, "before_key": "actual_current", "after_salary": 205600, "after_key": "actual_current", "diff": 0, "id": "st-107"}, {"company": "千房株式会社", "dept": "ぷ南", "storeno": 101, "name": "衣川 惠", "role": "一般社員", "category": "B", "current_grade_label": "一般社員4", "score": 89.2, "after_grade_label": "一般社員5", "comment": null, "before_salary": 230000, "before_key": "B/一般社員/4", "after_salary": 233000, "after_key": "B/一般社員/5", "diff": 3000, "id": "st-108"}, {"company": "千房株式会社", "dept": "ぷ南", "storeno": 101, "name": "イー モン", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 56.4, "after_grade_label": "一般社員1", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 231000, "after_key": "A/一般社員/1", "diff": 0, "id": "st-109"}, {"company": "千房株式会社", "dept": "ぷ北", "storeno": 102, "name": "奥﨑 璃玖斗", "role": "一般社員", "category": "B", "current_grade_label": "一般社員6", "score": 70, "after_grade_label": "一般社員6", "comment": null, "before_salary": 236000, "before_key": "B/一般社員/6", "after_salary": 236000, "after_key": "B/一般社員/6", "diff": 0, "id": "st-110"}, {"company": "千房株式会社", "dept": "ぷ北", "storeno": 102, "name": "チェリスピェイルイン", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 74.4, "after_grade_label": "一般社員1", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 231000, "after_key": "A/一般社員/1", "diff": 0, "id": "st-111"}, {"company": "千房株式会社", "dept": "ぷ北", "storeno": 102, "name": "ミャッノエー", "role": "一般社員", "category": "A", "current_grade_label": "一般社員3", "score": 82, "after_grade_label": "一般社員4", "comment": null, "before_salary": 237000, "before_key": "A/一般社員/3", "after_salary": 240000, "after_key": "A/一般社員/4", "diff": 3000, "id": "st-112"}, {"company": "千房株式会社", "dept": "ぷ北", "storeno": 102, "name": "グェン ティ ズン", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 82.4, "after_grade_label": "一般社員2", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 234000, "after_key": "A/一般社員/2", "diff": 3000, "id": "st-113"}, {"company": "千房株式会社", "dept": "ぷ都", "storeno": 103, "name": "大森 駿希", "role": "一般社員", "category": "A", "current_grade_label": "一般社員5", "score": 80, "after_grade_label": "一般社員6", "comment": null, "before_salary": 243000, "before_key": "A/一般社員/5", "after_salary": 246000, "after_key": "A/一般社員/6", "diff": 3000, "id": "st-114"}, {"company": "千房株式会社", "dept": "ぷ都", "storeno": 103, "name": "スーレエ", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 80.8, "after_grade_label": "一般社員2", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 234000, "after_key": "A/一般社員/2", "diff": 3000, "id": "st-115"}, {"company": "千房株式会社", "dept": "ぷ都", "storeno": 103, "name": "ズェー ミン アウン", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 87.2, "after_grade_label": "一般社員2", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 234000, "after_key": "A/一般社員/2", "diff": 3000, "id": "st-116"}, {"company": "千房株式会社", "dept": "ぷ都", "storeno": 103, "name": "ポー ウィッ イー リン", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 72, "after_grade_label": "一般社員1", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 231000, "after_key": "A/一般社員/1", "diff": 0, "id": "st-117"}, {"company": "千房株式会社", "dept": "ぷ日航", "storeno": 109, "name": "玉寄 澪", "role": "一般社員", "category": "A", "current_grade_label": "一般社員4", "score": 72, "after_grade_label": "一般社員4", "comment": null, "before_salary": 240000, "before_key": "A/一般社員/4", "after_salary": 240000, "after_key": "A/一般社員/4", "diff": 0, "id": "st-118"}, {"company": "千房株式会社", "dept": "ぷ日航", "storeno": 109, "name": "竹田 菜々", "role": "一般社員", "category": "A", "current_grade_label": "一般社員2", "score": 64.4, "after_grade_label": "一般社員2", "comment": null, "before_salary": 234000, "before_key": "A/一般社員/2", "after_salary": 234000, "after_key": "A/一般社員/2", "diff": 0, "id": "st-119"}, {"company": "千房株式会社", "dept": "ぷ日航", "storeno": 109, "name": "デビファディラアマンダ", "role": "一般社員", "category": "A", "current_grade_label": "一般社員2", "score": 68, "after_grade_label": "一般社員2", "comment": null, "before_salary": 234000, "before_key": "A/一般社員/2", "after_salary": 234000, "after_key": "A/一般社員/2", "diff": 0, "id": "st-120"}, {"company": "千房株式会社", "dept": "ぷ日航", "storeno": 109, "name": "エィン ジン ボー", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 60, "after_grade_label": "一般社員1", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 231000, "after_key": "A/一般社員/1", "diff": 0, "id": "st-121"}, {"company": "千房株式会社", "dept": "ぷ大丸", "storeno": 111, "name": "片渕 椎南", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 65.2, "after_grade_label": "一般社員1", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 231000, "after_key": "A/一般社員/1", "diff": 0, "id": "st-122"}, {"company": "千房株式会社", "dept": "ぷ大丸", "storeno": 111, "name": "ウィンタンダアウン", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 82, "after_grade_label": "一般社員2", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 234000, "after_key": "A/一般社員/2", "diff": 3000, "id": "st-123"}, {"company": "千房株式会社", "dept": "ぷ大丸", "storeno": 111, "name": "カィン ニン ウェー", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 64, "after_grade_label": "一般社員1", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 231000, "after_key": "A/一般社員/1", "diff": 0, "id": "st-124"}, {"company": "千房株式会社", "dept": "ぷ大丸", "storeno": 111, "name": "トンプソン  レイカル  ガント", "role": "一般社員", "category": "B", "current_grade_label": "一般社員3", "score": 47.6, "after_grade_label": "一般社員3", "comment": "昇給対象外", "before_salary": 227000, "before_key": "B/一般社員/3", "after_salary": 227000, "after_key": "B/一般社員/3", "diff": 0, "id": "st-125"}, {"company": "千房株式会社", "dept": "琥", "storeno": 112, "name": "山﨑 日向", "role": "一般社員", "category": "B", "current_grade_label": "一般社員6", "score": 79.6, "after_grade_label": "一般社員6", "comment": null, "before_salary": 236000, "before_key": "B/一般社員/6", "after_salary": 236000, "after_key": "B/一般社員/6", "diff": 0, "id": "st-126"}, {"company": "千房株式会社", "dept": "琥", "storeno": 112, "name": "大上 まりの", "role": "一般社員", "category": "B", "current_grade_label": "一般社員3", "score": 80.2, "after_grade_label": "一般社員4", "comment": "職親プロジェクト貢献加点5", "before_salary": 227000, "before_key": "B/一般社員/3", "after_salary": 230000, "after_key": "B/一般社員/4", "diff": 3000, "id": "st-127"}, {"company": "千房株式会社", "dept": "琥", "storeno": 112, "name": "ミョータンダーチョウ", "role": "一般社員", "category": "A", "current_grade_label": "一般社員3(2)", "score": 80.4, "after_grade_label": "一般社員4", "comment": null, "before_salary": 237000, "before_key": "A/一般社員/3", "after_salary": 240000, "after_key": "A/一般社員/4", "diff": 3000, "id": "st-128"}, {"company": "千房株式会社", "dept": "琥", "storeno": 112, "name": "アウン チョウ ミィン", "role": "一般社員", "category": "A", "current_grade_label": "一般社員3(1)", "score": 55.6, "after_grade_label": "一般社員2", "comment": null, "before_salary": 237000, "before_key": "A/一般社員/3", "after_salary": 234000, "after_key": "A/一般社員/2", "diff": -3000, "id": "st-129"}, {"company": "千房株式会社", "dept": "ぷRetreat", "storeno": 113, "name": "遠藤 心", "role": "一般社員", "category": "A", "current_grade_label": "一般社員4", "score": 79.6, "after_grade_label": "一般社員4", "comment": null, "before_salary": 240000, "before_key": "A/一般社員/4", "after_salary": 240000, "after_key": "A/一般社員/4", "diff": 0, "id": "st-130"}, {"company": "千房株式会社", "dept": "ぷRetreat", "storeno": 113, "name": "カイン ニン ウェ", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 66, "after_grade_label": "一般社員1", "comment": "昇給対象外", "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 231000, "after_key": "A/一般社員/1", "diff": 0, "id": "st-131"}, {"company": "千房株式会社", "dept": "ビル", "storeno": 301, "name": "鎌田 江美子", "role": "一般社員", "category": "C", "current_grade_label": "一般社員8", "score": 80.8, "after_grade_label": "一般社員8（解析不可のため据置）", "comment": null, "before_salary": 208600, "before_key": "actual_current", "after_salary": 208600, "after_key": "actual_current", "diff": 0, "id": "st-132"}, {"company": "千房株式会社", "dept": "ビル", "storeno": 301, "name": "西村 冴生", "role": "一般社員", "category": "BD", "current_grade_label": "一般社員5(4)", "score": 80.4, "after_grade_label": "一般社員6", "comment": null, "before_salary": 172650, "before_key": "BD/一般社員/5", "after_salary": 174860, "after_key": "BD/一般社員/6", "diff": 2210, "id": "st-133"}, {"company": "千房株式会社", "dept": "ビル", "storeno": 301, "name": "光武 蓮", "role": "一般社員", "category": "B", "current_grade_label": "一般社員3", "score": 75.2, "after_grade_label": "一般社員3", "comment": null, "before_salary": 227000, "before_key": "B/一般社員/3", "after_salary": 227000, "after_key": "B/一般社員/3", "diff": 0, "id": "st-134"}, {"company": "千房株式会社", "dept": "ビル", "storeno": 301, "name": "神原 一斗", "role": "一般社員", "category": "B", "current_grade_label": "一般社員3", "score": 72.8, "after_grade_label": "一般社員3", "comment": null, "before_salary": 227000, "before_key": "B/一般社員/3", "after_salary": 227000, "after_key": "B/一般社員/3", "diff": 0, "id": "st-135"}, {"company": "千房株式会社", "dept": "ビル", "storeno": 301, "name": "タル マハビル", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 66.8, "after_grade_label": "一般社員1", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 231000, "after_key": "A/一般社員/1", "diff": 0, "id": "st-136"}, {"company": "千房株式会社", "dept": "ビル", "storeno": 301, "name": "タマン アナモル", "role": "一般社員", "category": "A", "current_grade_label": "一般社員2", "score": 83.2, "after_grade_label": "一般社員3", "comment": null, "before_salary": 234000, "before_key": "A/一般社員/2", "after_salary": 237000, "after_key": "A/一般社員/3", "diff": 3000, "id": "st-137"}, {"company": "千房株式会社", "dept": "ビル", "storeno": 301, "name": "バラヒ ビザヤ", "role": "一般社員", "category": "B", "current_grade_label": "一般社員3", "score": 80, "after_grade_label": "一般社員4", "comment": null, "before_salary": 227000, "before_key": "B/一般社員/3", "after_salary": 230000, "after_key": "B/一般社員/4", "diff": 3000, "id": "st-138"}, {"company": "千房株式会社", "dept": "ビル", "storeno": 301, "name": "テッテッ ズー", "role": "一般社員", "category": "B", "current_grade_label": "一般社員3", "score": 81.6, "after_grade_label": "一般社員4", "comment": null, "before_salary": 227000, "before_key": "B/一般社員/3", "after_salary": 230000, "after_key": "B/一般社員/4", "diff": 3000, "id": "st-139"}, {"company": "千房株式会社", "dept": "ビル", "storeno": 301, "name": "アレ マノージ", "role": "一般社員", "category": "A", "current_grade_label": "一般社員2", "score": 74.8, "after_grade_label": "一般社員2", "comment": null, "before_salary": 234000, "before_key": "A/一般社員/2", "after_salary": 234000, "after_key": "A/一般社員/2", "diff": 0, "id": "st-140"}, {"company": "千房株式会社", "dept": "ビル", "storeno": 301, "name": "アー カー ピョー", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 51.2, "after_grade_label": "一般社員1", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 231000, "after_key": "A/一般社員/1", "diff": 0, "id": "st-141"}, {"company": "千房株式会社", "dept": "ビル", "storeno": 301, "name": "シュエー ジン シュン レ チョー", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 81.6, "after_grade_label": "一般社員2", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 234000, "after_key": "A/一般社員/2", "diff": 3000, "id": "st-142"}, {"company": "千房株式会社", "dept": "ビル", "storeno": 301, "name": "チッ ニン ウェイ", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 88, "after_grade_label": "一般社員2", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 234000, "after_key": "A/一般社員/2", "diff": 3000, "id": "st-143"}, {"company": "千房株式会社", "dept": "ビル", "storeno": 301, "name": "ニェイン チャン メイ", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 79.2, "after_grade_label": "一般社員1", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 231000, "after_key": "A/一般社員/1", "diff": 0, "id": "st-144"}, {"company": "千房株式会社", "dept": "ビル", "storeno": 301, "name": "ニン ウェー リン", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 77.6, "after_grade_label": "一般社員1", "comment": null, "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 231000, "after_key": "A/一般社員/1", "diff": 0, "id": "st-145"}, {"company": "千房株式会社", "dept": "甲子園", "storeno": 702, "name": "ラマ ビジャ", "role": "一般社員", "category": "A", "current_grade_label": "一般社員2", "score": 72.4, "after_grade_label": "一般社員2", "comment": null, "before_salary": 234000, "before_key": "A/一般社員/2", "after_salary": 234000, "after_key": "A/一般社員/2", "diff": 0, "id": "st-146"}, {"company": "千房株式会社", "dept": "甲子園", "storeno": 702, "name": "カオ タン ズイ", "role": "一般社員", "category": "A", "current_grade_label": "一般社員1", "score": 92.4, "after_grade_label": "一般社員1", "comment": "昇給対象外", "before_salary": 231000, "before_key": "A/一般社員/1", "after_salary": 231000, "after_key": "A/一般社員/1", "diff": 0, "id": "st-147"}]}, "master": {"hq": {"部長級": {"12": {"base": 492000, "allowance": 210000, "total": 702000}, "11": {"base": 492000, "allowance": 200000, "total": 692000}, "10": {"base": 492000, "allowance": 190000, "total": 682000}, "9": {"base": 492000, "allowance": 180000, "total": 672000}, "8": {"base": 492000, "allowance": 170000, "total": 662000}, "7": {"base": 492000, "allowance": 160000, "total": 652000}, "6": {"base": 492000, "allowance": 150000, "total": 642000}, "5": {"base": 492000, "allowance": 140000, "total": 632000}, "4": {"base": 492000, "allowance": 130000, "total": 622000}, "3": {"base": 492000, "allowance": 120000, "total": 612000}, "2": {"base": 492000, "allowance": 110000, "total": 602000}, "1": {"base": 492000, "allowance": 100000, "total": 592000}}, "次長級": {"12": {"base": 442000, "allowance": 135000, "total": 577000}, "11": {"base": 442000, "allowance": 128000, "total": 570000}, "10": {"base": 442000, "allowance": 121000, "total": 563000}, "9": {"base": 442000, "allowance": 114000, "total": 556000}, "8": {"base": 442000, "allowance": 107000, "total": 549000}, "7": {"base": 442000, "allowance": 100000, "total": 542000}, "6": {"base": 442000, "allowance": 93000, "total": 535000}, "5": {"base": 442000, "allowance": 86000, "total": 528000}, "4": {"base": 442000, "allowance": 79000, "total": 521000}, "3": {"base": 442000, "allowance": 72000, "total": 514000}, "2": {"base": 442000, "allowance": 65000, "total": 507000}, "1": {"base": 442000, "allowance": 58000, "total": 500000}}, "課長級": {"12": {"base": 330000, "allowance": 86000, "total": 416000}, "11": {"base": 330000, "allowance": 82000, "total": 412000}, "10": {"base": 330000, "allowance": 78000, "total": 408000}, "9": {"base": 330000, "allowance": 74000, "total": 404000}, "8": {"base": 330000, "allowance": 70000, "total": 400000}, "7": {"base": 330000, "allowance": 66000, "total": 396000}, "6": {"base": 330000, "allowance": 62000, "total": 392000}, "5": {"base": 330000, "allowance": 58000, "total": 388000}, "4": {"base": 330000, "allowance": 54000, "total": 384000}, "3": {"base": 330000, "allowance": 50000, "total": 380000}, "2": {"base": 330000, "allowance": 46000, "total": 376000}, "1": {"base": 330000, "allowance": 42000, "total": 372000}}, "課長代理級": {"12": {"base": 303000, "allowance": 58000, "total": 361000}, "11": {"base": 303000, "allowance": 55000, "total": 358000}, "10": {"base": 303000, "allowance": 52000, "total": 355000}, "9": {"base": 303000, "allowance": 49000, "total": 352000}, "8": {"base": 303000, "allowance": 46000, "total": 349000}, "7": {"base": 303000, "allowance": 43000, "total": 346000}, "6": {"base": 303000, "allowance": 40000, "total": 343000}, "5": {"base": 303000, "allowance": 37000, "total": 340000}, "4": {"base": 303000, "allowance": 34000, "total": 337000}, "3": {"base": 303000, "allowance": 31000, "total": 334000}, "2": {"base": 303000, "allowance": 28000, "total": 331000}, "1": {"base": 303000, "allowance": 25000, "total": 328000}}, "社員4級": {"12": {"base": 288000, "allowance": 69000, "total": 357000}, "11": {"base": 288000, "allowance": 66000, "total": 354000}, "10": {"base": 288000, "allowance": 63000, "total": 351000}, "9": {"base": 288000, "allowance": 60000, "total": 348000}, "8": {"base": 288000, "allowance": 57000, "total": 345000}, "7": {"base": 288000, "allowance": 54000, "total": 342000}, "6": {"base": 288000, "allowance": 51000, "total": 339000}, "5": {"base": 288000, "allowance": 48000, "total": 336000}, "4": {"base": 288000, "allowance": 45000, "total": 333000}, "3": {"base": 288000, "allowance": 42000, "total": 330000}, "2": {"base": 288000, "allowance": 39000, "total": 327000}, "1": {"base": 288000, "allowance": 36000, "total": 324000}}, "社員3級": {"12": {"base": 273000, "allowance": 48000, "total": 321000}, "11": {"base": 273000, "allowance": 45000, "total": 318000}, "10": {"base": 273000, "allowance": 42000, "total": 315000}, "9": {"base": 273000, "allowance": 39000, "total": 312000}, "8": {"base": 273000, "allowance": 36000, "total": 309000}, "7": {"base": 273000, "allowance": 33000, "total": 306000}, "6": {"base": 273000, "allowance": 30000, "total": 303000}, "5": {"base": 273000, "allowance": 27000, "total": 300000}, "4": {"base": 273000, "allowance": 24000, "total": 297000}, "3": {"base": 273000, "allowance": 21000, "total": 294000}, "2": {"base": 273000, "allowance": 18000, "total": 291000}, "1": {"base": 273000, "allowance": 15000, "total": 288000}}, "社員2級": {"12": {"base": 247000, "allowance": 33000, "total": 280000}, "11": {"base": 247000, "allowance": 30000, "total": 277000}, "10": {"base": 247000, "allowance": 27000, "total": 274000}, "9": {"base": 247000, "allowance": 24000, "total": 271000}, "8": {"base": 247000, "allowance": 21000, "total": 268000}, "7": {"base": 247000, "allowance": 18000, "total": 265000}, "6": {"base": 247000, "allowance": 15000, "total": 262000}, "5": {"base": 247000, "allowance": 12000, "total": 259000}, "4": {"base": 247000, "allowance": 9000, "total": 256000}, "3": {"base": 247000, "allowance": 6000, "total": 253000}, "2": {"base": 247000, "allowance": 3000, "total": 250000}, "1": {"base": 247000, "allowance": 0, "total": 247000}}, "社員1級": {"12": {"base": 240600, "allowance": 0, "total": 240600}, "11": {"base": 237600, "allowance": 0, "total": 237600}, "10": {"base": 234600, "allowance": 0, "total": 234600}, "9": {"base": 231600, "allowance": 0, "total": 231600}, "8": {"base": 228600, "allowance": 0, "total": 228600}, "7": {"base": 225600, "allowance": 0, "total": 225600}, "6": {"base": 222600, "allowance": 0, "total": 222600}, "5": {"base": 219600, "allowance": 0, "total": 219600}, "4": {"base": 216600, "allowance": 0, "total": 216600}, "3": {"base": 213600, "allowance": 0, "total": 213600}, "2": {"base": 210600, "allowance": 0, "total": 210600}, "1": {"base": 207600, "allowance": 0, "total": 207600}}}, "store": {"A": {"店長": {"15": {"base": 300000, "allowance": 44000, "total": 344000}, "14": {"base": 300000, "allowance": 41000, "total": 341000}, "13": {"base": 300000, "allowance": 38000, "total": 338000}, "12": {"base": 300000, "allowance": 35000, "total": 335000}, "11": {"base": 300000, "allowance": 32000, "total": 332000}, "10": {"base": 300000, "allowance": 29000, "total": 329000}, "9": {"base": 300000, "allowance": 26000, "total": 326000}, "8": {"base": 300000, "allowance": 23000, "total": 323000}, "7": {"base": 300000, "allowance": 20000, "total": 320000}, "6": {"base": 300000, "allowance": 17000, "total": 317000}, "5": {"base": 300000, "allowance": 14000, "total": 314000}, "4": {"base": 300000, "allowance": 11000, "total": 311000}, "3": {"base": 300000, "allowance": 8000, "total": 308000}, "2": {"base": 300000, "allowance": 5000, "total": 305000}, "1": {"base": 300000, "allowance": 2000, "total": 302000}}, "主任": {"9": {"base": 248000, "allowance": 35000, "total": 283000}, "8": {"base": 248000, "allowance": 32000, "total": 280000}, "7": {"base": 248000, "allowance": 29000, "total": 277000}, "6": {"base": 248000, "allowance": 26000, "total": 274000}, "5": {"base": 248000, "allowance": 23000, "total": 271000}, "4": {"base": 248000, "allowance": 20000, "total": 268000}, "3": {"base": 248000, "allowance": 17000, "total": 265000}, "2": {"base": 248000, "allowance": 14000, "total": 262000}, "1": {"base": 248000, "allowance": 11000, "total": 259000}}, "一般社員": {"6": {"base": 246000, "allowance": 0, "total": 246000}, "5": {"base": 243000, "allowance": 0, "total": 243000}, "4": {"base": 240000, "allowance": 0, "total": 240000}, "3": {"base": 237000, "allowance": 0, "total": 237000}, "2": {"base": 234000, "allowance": 0, "total": 234000}, "1": {"base": 231000, "allowance": 0, "total": 231000}}}, "B": {"店長": {"15": {"base": 270000, "allowance": 44000, "total": 314000}, "14": {"base": 270000, "allowance": 41000, "total": 311000}, "13": {"base": 270000, "allowance": 38000, "total": 308000}, "12": {"base": 270000, "allowance": 35000, "total": 305000}, "11": {"base": 270000, "allowance": 32000, "total": 302000}, "10": {"base": 270000, "allowance": 29000, "total": 299000}, "9": {"base": 270000, "allowance": 26000, "total": 296000}, "8": {"base": 270000, "allowance": 23000, "total": 293000}, "7": {"base": 270000, "allowance": 20000, "total": 290000}, "6": {"base": 270000, "allowance": 17000, "total": 287000}, "5": {"base": 270000, "allowance": 14000, "total": 284000}, "4": {"base": 270000, "allowance": 11000, "total": 281000}, "3": {"base": 270000, "allowance": 8000, "total": 278000}, "2": {"base": 270000, "allowance": 5000, "total": 275000}, "1": {"base": 270000, "allowance": 2000, "total": 272000}}, "主任": {"9": {"base": 228000, "allowance": 35000, "total": 263000}, "8": {"base": 228000, "allowance": 32000, "total": 260000}, "7": {"base": 228000, "allowance": 29000, "total": 257000}, "6": {"base": 228000, "allowance": 26000, "total": 254000}, "5": {"base": 228000, "allowance": 23000, "total": 251000}, "4": {"base": 228000, "allowance": 20000, "total": 248000}, "3": {"base": 228000, "allowance": 17000, "total": 245000}, "2": {"base": 228000, "allowance": 14000, "total": 242000}, "1": {"base": 228000, "allowance": 11000, "total": 239000}}, "一般社員": {"6": {"base": 236000, "allowance": 0, "total": 236000}, "5": {"base": 233000, "allowance": 0, "total": 233000}, "4": {"base": 230000, "allowance": 0, "total": 230000}, "3": {"base": 227000, "allowance": 0, "total": 227000}, "2": {"base": 224000, "allowance": 0, "total": 224000}, "1": {"base": 221000, "allowance": 0, "total": 221000}}}, "C": {"店長": {"15": {"base": 260000, "allowance": 44000, "total": 304000}, "14": {"base": 260000, "allowance": 41000, "total": 301000}, "13": {"base": 260000, "allowance": 38000, "total": 298000}, "12": {"base": 260000, "allowance": 35000, "total": 295000}, "11": {"base": 260000, "allowance": 32000, "total": 292000}, "10": {"base": 260000, "allowance": 29000, "total": 289000}, "9": {"base": 260000, "allowance": 26000, "total": 286000}, "8": {"base": 260000, "allowance": 23000, "total": 283000}, "7": {"base": 260000, "allowance": 20000, "total": 280000}, "6": {"base": 260000, "allowance": 17000, "total": 277000}, "5": {"base": 260000, "allowance": 14000, "total": 274000}, "4": {"base": 260000, "allowance": 11000, "total": 271000}, "3": {"base": 260000, "allowance": 8000, "total": 268000}, "2": {"base": 260000, "allowance": 5000, "total": 265000}, "1": {"base": 260000, "allowance": 2000, "total": 262000}}, "主任": {"9": {"base": 218000, "allowance": 35000, "total": 253000}, "8": {"base": 218000, "allowance": 32000, "total": 250000}, "7": {"base": 218000, "allowance": 29000, "total": 247000}, "6": {"base": 218000, "allowance": 26000, "total": 244000}, "5": {"base": 218000, "allowance": 23000, "total": 241000}, "4": {"base": 218000, "allowance": 20000, "total": 238000}, "3": {"base": 218000, "allowance": 17000, "total": 235000}, "2": {"base": 218000, "allowance": 14000, "total": 232000}, "1": {"base": 218000, "allowance": 11000, "total": 229000}}, "一般社員": {"6": {"base": 226000, "allowance": 0, "total": 226000}, "5": {"base": 223000, "allowance": 0, "total": 223000}, "4": {"base": 220000, "allowance": 0, "total": 220000}, "3": {"base": 217000, "allowance": 0, "total": 217000}, "2": {"base": 214000, "allowance": 0, "total": 214000}, "1": {"base": 211000, "allowance": 0, "total": 211000}}}, "D": {"店長": {"15": {"base": 225000, "allowance": 33200, "total": 258200}, "14": {"base": 225000, "allowance": 31000, "total": 256000}, "13": {"base": 225000, "allowance": 28800, "total": 253800}, "12": {"base": 225000, "allowance": 26600, "total": 251600}, "11": {"base": 225000, "allowance": 24000, "total": 249000}, "10": {"base": 225000, "allowance": 21800, "total": 246800}, "9": {"base": 225000, "allowance": 19600, "total": 244600}, "8": {"base": 225000, "allowance": 17400, "total": 242400}, "7": {"base": 225000, "allowance": 15200, "total": 240200}, "6": {"base": 225000, "allowance": 13000, "total": 238000}, "5": {"base": 225000, "allowance": 10800, "total": 235800}, "4": {"base": 225000, "allowance": 8600, "total": 233600}, "3": {"base": 225000, "allowance": 6400, "total": 231400}, "2": {"base": 225000, "allowance": 4200, "total": 229200}, "1": {"base": 225000, "allowance": 2000, "total": 227000}}, "主任": {"9": {"base": 186000, "allowance": 26200, "total": 212200}, "8": {"base": 186000, "allowance": 24000, "total": 210000}, "7": {"base": 186000, "allowance": 21800, "total": 207800}, "6": {"base": 186000, "allowance": 19600, "total": 205600}, "5": {"base": 186000, "allowance": 17400, "total": 203400}, "4": {"base": 186000, "allowance": 15200, "total": 201200}, "3": {"base": 186000, "allowance": 13000, "total": 199000}, "2": {"base": 186000, "allowance": 10800, "total": 196800}, "1": {"base": 186000, "allowance": 8600, "total": 194600}}, "一般社員": {"6": {"base": 184860, "allowance": 0, "total": 184860}, "5": {"base": 182650, "allowance": 0, "total": 182650}, "4": {"base": 180310, "allowance": 0, "total": 180310}, "3": {"base": 178100, "allowance": 0, "total": 178100}, "2": {"base": 175890, "allowance": 0, "total": 175890}, "1": {"base": 173550, "allowance": 0, "total": 173550}}}, "BD": {"店長": {"15": {"base": 195000, "allowance": 33200, "total": 228200}, "14": {"base": 195000, "allowance": 31000, "total": 226000}, "13": {"base": 195000, "allowance": 28800, "total": 223800}, "12": {"base": 195000, "allowance": 26600, "total": 221600}, "11": {"base": 195000, "allowance": 24000, "total": 219000}, "10": {"base": 195000, "allowance": 21800, "total": 216800}, "9": {"base": 195000, "allowance": 19600, "total": 214600}, "8": {"base": 195000, "allowance": 17400, "total": 212400}, "7": {"base": 195000, "allowance": 15200, "total": 210200}, "6": {"base": 195000, "allowance": 13000, "total": 208000}, "5": {"base": 195000, "allowance": 10800, "total": 205800}, "4": {"base": 195000, "allowance": 8600, "total": 203600}, "3": {"base": 195000, "allowance": 6400, "total": 201400}, "2": {"base": 195000, "allowance": 4200, "total": 199200}, "1": {"base": 195000, "allowance": 2000, "total": 197000}}, "主任": {"9": {"base": 166000, "allowance": 26200, "total": 192200}, "8": {"base": 166000, "allowance": 24000, "total": 190000}, "7": {"base": 166000, "allowance": 21800, "total": 187800}, "6": {"base": 166000, "allowance": 19600, "total": 185600}, "5": {"base": 166000, "allowance": 17400, "total": 183400}, "4": {"base": 166000, "allowance": 15200, "total": 181200}, "3": {"base": 166000, "allowance": 13000, "total": 179000}, "2": {"base": 166000, "allowance": 10800, "total": 176800}, "1": {"base": 166000, "allowance": 8600, "total": 174600}}, "一般社員": {"6": {"base": 174860, "allowance": 0, "total": 174860}, "5": {"base": 172650, "allowance": 0, "total": 172650}, "4": {"base": 170310, "allowance": 0, "total": 170310}, "3": {"base": 168100, "allowance": 0, "total": 168100}, "2": {"base": 165890, "allowance": 0, "total": 165890}, "1": {"base": 163550, "allowance": 0, "total": 163550}}}, "CD": {"店長": {"15": {"base": 185000, "allowance": 33200, "total": 218200}, "14": {"base": 185000, "allowance": 31000, "total": 216000}, "13": {"base": 185000, "allowance": 28800, "total": 213800}, "12": {"base": 185000, "allowance": 26600, "total": 211600}, "11": {"base": 185000, "allowance": 24000, "total": 209000}, "10": {"base": 185000, "allowance": 21800, "total": 206800}, "9": {"base": 185000, "allowance": 19600, "total": 204600}, "8": {"base": 185000, "allowance": 17400, "total": 202400}, "7": {"base": 185000, "allowance": 15200, "total": 200200}, "6": {"base": 185000, "allowance": 13000, "total": 198000}, "5": {"base": 185000, "allowance": 10800, "total": 195800}, "4": {"base": 185000, "allowance": 8600, "total": 193600}, "3": {"base": 185000, "allowance": 6400, "total": 191400}, "2": {"base": 185000, "allowance": 4200, "total": 189200}, "1": {"base": 185000, "allowance": 2000, "total": 187000}}, "主任": {"9": {"base": 156000, "allowance": 26200, "total": 182200}, "8": {"base": 156000, "allowance": 24000, "total": 180000}, "7": {"base": 156000, "allowance": 21800, "total": 177800}, "6": {"base": 156000, "allowance": 19600, "total": 175600}, "5": {"base": 156000, "allowance": 17400, "total": 173400}, "4": {"base": 156000, "allowance": 15200, "total": 171200}, "3": {"base": 156000, "allowance": 13000, "total": 169000}, "2": {"base": 156000, "allowance": 10800, "total": 166800}, "1": {"base": 156000, "allowance": 8600, "total": 164600}}, "一般社員": {"6": {"base": 164860, "allowance": 0, "total": 164860}, "5": {"base": 162650, "allowance": 0, "total": 162650}, "4": {"base": 160310, "allowance": 0, "total": 160310}, "3": {"base": 158100, "allowance": 0, "total": 158100}, "2": {"base": 155890, "allowance": 0, "total": 155890}, "1": {"base": 153550, "allowance": 0, "total": 153550}}}, "MG": {"MG": {"8": {"base": 350000, "allowance": 55000, "total": 405000}, "7": {"base": 350000, "allowance": 50000, "total": 400000}, "6": {"base": 350000, "allowance": 45000, "total": 395000}, "5": {"base": 350000, "allowance": 40000, "total": 390000}, "4": {"base": 350000, "allowance": 35000, "total": 385000}, "3": {"base": 350000, "allowance": 30000, "total": 380000}, "2": {"base": 350000, "allowance": 25000, "total": 375000}, "1": {"base": 350000, "allowance": 20000, "total": 370000}}}}}, "evalDetail": [{"empno": "9000022", "name": "松下 光", "action_items": [{"施策": "進捗管理による納期厳守", "手段": "・案件ごとのスケジュール表作成・共有\n・進行会議・進捗報告の定例化（月次・週次）\n・リスク発生時の早期報告・代替提案\n・社内依頼部署との連携強化\n・制作フローの標準化（チェックリスト運用）", "KPI": "A： 納期遵守率95％、全案件で事前共有・報告体制が確立。進行表・報告資料が整備され、依頼部署からの信頼度高い。\nB： 納期遵守率90％以上、軽微な遅延のみ。進捗報告の定期運用が定着。\nC： 納期遵守率80％以上、進捗管理表はあるが運用にばらつき。\nD： 納期遵守率60％未満、管理体制に課題。報告・共有の遅れあり。\nE： 納期未遵守・報告なし、制作遅延により社内外へ影響発生。", "スケジュール": "2025年10月〜2026年3月", "目標ウェイト": "20", "振り返り": "イレギュラー対応の業務が多い中、店舗依頼の案件は計画的に進めることが出来た。一部納期が遅れてしまう時期もあった。", "自己評価": "B", "上長評価": "B", "評価点数": "16.0"}, {"施策": "お土産関連", "手段": "・お好み焼・大阪文化をテーマにした新商品デザイン立案\n・ターゲット別（外国人・ファミリー・女性客）企画提案\n・外部デザイナー・印刷会社との調整\n・サンプル・パッケージデザイン制作など", "KPI": "A：ターゲット別コンセプトが明確で、デザイン・ストーリー性が高い・外部デザイナー・印刷会社との進行がスムーズで、納期・品質ともに優秀・販売初動で高評価・販売後に顧客・店舗スタッフの声を反映し改善提案を実施\nB：デザイン品質・テーマ表現ともに良好。・進行管理・外部調整を適切に実施し、期日内に販売開始・\nC：・企画・試作を実施し、販売直前または限定販売レベルでの展開あり・進行管理に一部遅れ・修正発生あり・デザイン品質は概ね基準内だが訴求弱め\nD：企画案のみ・試作段階で止まる・進行・外部調整の遅延あり、デザイン修正多発・販売計画・スケジュール未達\nE：・企画未提出・進行中止・販売未実施・外部トラブルや品質問題で販売見送", "スケジュール": "2025年10月〜2026年3月", "目標ウェイト": "30", "振り返り": "Tシャツ商品を除くアイテムは昨年中に準備が整った。業者様と良好な関係を築き、年末から商品販売が実現した。Tシャツ作成が今期内に実現できずそれだけが残念な結果となった。", "自己評価": "C", "上長評価": "B", "評価点数": "24.0"}, {"施策": "ファミリー向け提案", "手段": "・キッズメニュー・お子様体験・記念撮影コーナーなどの提案\n・店舗空間（席配置・サイン・POP等）の改善案作成\n・家族層の声（レビュー・アンケート）分析\n・他店舗での試験導入・社内共有", "KPI": "A： 具体的な新サービス提案3件以上／うち1件以上導入・好評\nB： 提案2件以上／実行検討段階まで進行\nC： 提案1件以上／企画書・報告あり\nD： 提案内容が抽象的／実行段階に至らず\nE： 提案なし・進行遅延あり", "スケジュール": "2025年10月〜2026年3月", "目標ウェイト": "30", "振り返り": "目の前の業務をこなすことが精いっぱいで形に起こすことが出来ず、新規提案に至らなかった。来期は計画的に提案・実行をしたい。", "自己評価": "D", "上長評価": "D", "評価点数": "12.0"}, {"施策": "BtoB向け　新会社案内提案", "手段": "・来期以降の運用を目標に、BtoB向けの新会社案内のベースを考える。\n・各部署と連携して、基盤となる構成を考える。\n・各種素材・情報収集", "KPI": "A：全ページ完成\nB：データ作成進行\nC：データ構成進行\nD：課題の抽出\nE：提案なし", "スケジュール": "2025年10月〜2026年3月", "目標ウェイト": "10", "振り返り": "制作につなげることが出来なかった。", "自己評価": "D", "上長評価": "D", "評価点数": "4.0"}, {"施策": "制作業務", "手段": "https://docs.google.com/spreadsheets/d/18WDXgzwc2KYfXSWkuzG3WtbPlKbiYHAR/edit?usp=sharing&ouid=100129961058967930495&rtpof=true&sd=true", "KPI": "A：81点以上\nB：75点～80点\nC：70点～74点\nD：60点～69点\nE：59点以下", "スケジュール": "2025年10月〜2026年3月", "目標ウェイト": "10", "振り返り": "チーム内で助け合いながら、制作進行表に互いの進捗状況を把握していく中で、報連相が徹底できた。上司にも相談する場面が多かった半期と感じる。", "自己評価": "A", "上長評価": "A", "評価点数": "10.0"}], "action_total": "39.6", "process_items": [{"評価項目": "Challenge　～おもろいことに挑戦するんや～", "評価基準": "A:0→1の新しい価値を組織にもたらす挑戦を自発的に行い、成果または影響を生み出している\nB:現状を大きく進化させる（1→100）取り組みや個人の成長を伴う挑戦を継続的に行っている\nC:与えられた課題に対しては取り組むが、挑戦の視点や自己成長への意識が弱い\nD:新しいことへの挑戦を避け、変化に対して消極的な姿勢が見られる", "目標": "お子様向けの新しい施策にチャレンジする。ターゲットは未就学児。\n具体的は、商品が提供されるまでの時間もしくは食後に時間を持て余しているお子様に対してのアイテムを作成しMAKE FANに繋げる。", "自己評価": "C", "自己評価の理由": "新規提案まで至らなかった。来期は頭の中の構想を形にしていきたい。", "上長評価": "B", "評価の理由": ""}, {"評価項目": "Human　～世話焼きでは負けへんで～", "評価基準": "A:当社ならではの温かい接客・対応を徹底し、顧客・業者ともに強い信頼関係を築いている\nB:基本的な接客や対応ができており、顧客・業者との良好な関係を築けている\nC:指示されたことをこなすが、特別な気配りや当社らしい「世話焼き」の姿勢は弱い\nD:受動的な対応が多く、顧客・業者との関係構築ができていない", "目標": "制作依頼書提出がなくても、客観的な視線で自ら行動し、新デザインの提案をする。", "自己評価": "B", "自己評価の理由": "主にFC店舗案件で新デザインの提案が出来た。", "上長評価": "B", "評価の理由": ""}, {"評価項目": "Idea　～常識になんでやねん～", "評価基準": "A:常識にとらわれない斬新なアイディアを生み出し、実行し、大きな成果を生み出している\nB:新しいアイディアを考え、実行しようと努力し、一定の成果を上げている\nC:アイディアを考えることはあるが、実行や成果への結びつきが弱い\nD:新しいアイディアの発想がなく、実行もせず、成果を生み出していない", "目標": "上記のChallrengeで掲げた目標に対して、新しいアイディアを考え実行を目指す。\nまたお土産売り場（道頓堀ビル店２F)の見せ方を工夫し、売上に繋がるような売り場展開を実行する。", "自己評価": "B", "自己評価の理由": "お土産に関しては、業者様と協力しながら実行できた。１００％自らのアイディアでは無いためB評価。", "上長評価": "B", "評価の理由": ""}, {"評価項目": "Borderless ～みんな違うからええんや～", "評価基準": "A:多様な働き方・価値観を理解し、部署間の垣根を越えて社内環境を整え、組織全体の活性化に貢献している\nB:多様性を考慮した業務改善に取り組み、組織の成長に貢献している\nC:基本的な業務はこなしているが、多様な価値観、部門間での協働の意識が低い\nD:決められた仕事をこなすだけで、組織の多様性や成長に全く寄与していない", "目標": "来期以降、BtoB向け会社案内デザインを刷新を目指す。\n現在のものは2016年に外注作成で作成したものでありデータ原本が無く、長年在庫不足であることから、新たに社内で作成し構成の基盤を作る。", "自己評価": "D", "自己評価の理由": "新規提案まで至らなかった。", "上長評価": "B", "評価の理由": ""}, {"評価項目": "One family　～千房という家族やねん～", "評価基準": "A:お客様・従業員・業者様と深い信頼関係を築き、チームの一体感を高めながら主体的に行動し、職場をより良くするための工夫や発信ができている\nB:職場の仲間や関係者とのつながりを大切にし、支え合いながら業務に取り組み、前向きな姿勢を持って働いている\nC:基本的な業務はこなしているが、仲間との連携やエンゲージメントの意識が薄い\nD:周囲とのつながりを意識せず、個人プレーが目立ち、職場の雰囲気を悪くする行動が見られる", "目標": "制作チームの1人は常に本社在籍するように勤務日を調整する（日曜・祝日は除く）\nイレギュラー業務や緊急案件にすぐに対応できる体制を作る。", "自己評価": "A", "自己評価の理由": "病欠を除き、チーム内でフォローしながら本社常駐ができた。", "上長評価": "A", "評価の理由": ""}], "process_total": "32.0", "special": null, "final_reason": "", "final_total": "71.6"}, {"empno": "9000232", "name": "内藤 寛", "action_items": [{"施策": "\"サラヤ全国衛生検査\n平均点\n\"", "手段": "", "KPI": "\"A：95点以上\nB：90点～94点\nC：85点～89点\nD：80点～84点\nE：79点以下\"", "スケジュール": "", "目標ウェイト": "20", "振り返り": "◇2025年サラヤ衛生検査\n・直営店舗平均　　94", "自己評価": "B", "上長評価": "B", "評価点数": "16.0"}, {"施策": "\"・ベーシック\n店舗臨店による\n商品クオリティチェックと衛生基準に沿った衛生チェック及び商品企画独自チェック\"", "手段": "\"・月次の臨店スケジュール策定（関東・関西エリア計画的に）\n・チェックリストによる品質・衛生の点検\n・グラスプチェックリストの作成とフォローアップ\n・店長への衛生・商品指導のOJT実施\n・改善後の再検証（写真・レポート提出）\"", "KPI": "\"A：下期平均　95点以上\nB：下期平均　90点～94点\nC：下期平均　85点～89点\nD：下期平均　80点～84点\nE：下期平均　79点以下\"", "スケジュール": "", "目標ウェイト": "30", "振り返り": "・10月11月　ベーシックおすすめクオリティチェック結果　　平均95\n・12月1月2月　ベーシックおすすめクオリティチェック結果　平均94", "自己評価": "B", "上長評価": "B", "評価点数": "24.0"}, {"施策": "\"・ぷれじでんと\n店舗臨店による\n商品クオリティチェックと衛生基準に沿った衛生チェック及び商品企画独自チェック\"", "手段": "\"・月次の臨店スケジュール策定（関東・関西エリア計画的に）\n・チェックリストによる品質・衛生の点検\n・グラスプチェックリストの作成とフォローアップ\n・店長への衛生・商品指導のOJT実施\n・改善後の再検証（写真・レポート提出）\"", "KPI": "\"A：下期平均　95点以上\nB：下期平均　90点～94点\nC：下期平均　85点～89点\nD：下期平均　80点～84点\nE：下期平均　79点以下\"", "スケジュール": "", "目標ウェイト": "30", "振り返り": "10月11月憩クオリティチェック結果　　平均94.75\n12月1月　憩クオリティチェック結果　　平均93.2\n年末年始コースクオリティチェック結果\t平均96.3\t\n\n合計平均　94.75", "自己評価": "B", "上長評価": "B", "評価点数": "24.0"}, {"施策": "\"商品企画\n実務評価\"", "手段": "", "KPI": "\"A：81点以上\nB：75点～80点\nC：70点～74点\nD：60点～69点\nE：59点以下\"", "スケジュール": "", "目標ウェイト": "10", "振り返り": "", "自己評価": "A", "上長評価": "A", "評価点数": "10.0"}, {"施策": "\"社内、社外講師\n研修制度計画・実施\"", "手段": "\"年間研修計画の策定（階層別・職能別）\n・社内講師の選定と教材作成\n・外部講師・各企業との調整\n・研修アンケートによる満足度・理解度分析\n\"", "KPI": "\"A：研修満足度平均4.5点以上・年間計画100％実施\nB：満足度4.0点以上年間計画の80％以上を実施\n・社内、社外研修が安定\nC：満足度3.5点以上年間計画の60％以上を実施\nD：満足度3.0点未満計画実施率40％未満\nE：研修計画または実施が未完了\"", "スケジュール": "", "目標ウェイト": "10", "振り返り": "年間計画通り実施完了\n・満足度平均\n　ニップン　4.9\n　サッポロ　5", "自己評価": "A", "上長評価": "A", "評価点数": "10.0"}], "action_total": "50.4", "process_items": [{"評価項目": "Challenge　～おもろいことに挑戦するんや～", "評価基準": "A:0→1の新しい価値を組織にもたらす挑戦を自発的に行い、成果または影響を生み出している\nB:現状を大きく進化させる（1→100）取り組みや個人の成長を伴う挑戦を継続的に行っている\nC:与えられた課題に対しては取り組むが、挑戦の視点や自己成長への意識が弱い\nD:新しいことへの挑戦を避け、変化に対して消極的な姿勢が見られる", "目標": "既存商品見直し　ヒット商品考案　社内、社外研修立案", "自己評価": "B", "自己評価の理由": "過去にない季節メニュー考案\n社外研修実施", "上長評価": "B", "評価の理由": ""}, {"評価項目": "Human　～世話焼きでは負けへんで～", "評価基準": "A:当社ならではの温かい接客・対応を徹底し、顧客・業者ともに強い信頼関係を築いている\nB:基本的な接客や対応ができており、顧客・業者との良好な関係を築けている\nC:指示されたことをこなすが、特別な気配りや当社らしい「世話焼き」の姿勢は弱い\nD:受動的な対応が多く、顧客・業者との関係構築ができていない", "目標": "各業者様と良好な関係を継続し商品見直し、原価減に努める", "自己評価": "A", "自己評価の理由": "商材価格改定時交渉の末原価高低減", "上長評価": "A", "評価の理由": ""}, {"評価項目": "Idea　～常識になんでやねん～", "評価基準": "A:常識にとらわれない斬新なアイディアを生み出し、実行し、大きな成果を生み出している\nB:新しいアイディアを考え、実行しようと努力し、一定の成果を上げている\nC:アイディアを考えることはあるが、実行や成果への結びつきが弱い\nD:新しいアイディアの発想がなく、実行もせず、成果を生み出していない", "目標": "卵不使用いお好み焼販売", "自己評価": "C", "自己評価の理由": "アイディアはあるが販売には至らず", "上長評価": "C", "評価の理由": ""}, {"評価項目": "Borderless ～みんな違うからええんや～", "評価基準": "A:多様な働き方・価値観を理解し、部署間の垣根を越えて社内環境を整え、組織全体の活性化に貢献している\nB:多様性を考慮した業務改善に取り組み、組織の成長に貢献している\nC:基本的な業務はこなしているが、多様な価値観、部門間での協働の意識が低い\nD:決められた仕事をこなすだけで、組織の多様性や成長に全く寄与していない", "目標": "各部署と連携し新商品開発", "自己評価": "A", "自己評価の理由": "・韓国　台湾　アメリカ　メニュー作成", "上長評価": "A", "評価の理由": ""}, {"評価項目": "One family　～千房という家族やねん～", "評価基準": "A:お客様・従業員・業者様と深い信頼関係を築き、チームの一体感を高めながら主体的に行動し、職場をより良くするための工夫や発信ができている\nB:職場の仲間や関係者とのつながりを大切にし、支え合いながら業務に取り組み、前向きな姿勢を持って働いている\nC:基本的な業務はこなしているが、仲間との連携やエンゲージメントの意識が薄い\nD:周囲とのつながりを意識せず、個人プレーが目立ち、職場の雰囲気を悪くする行動が見られる", "目標": "営業推進本部内の連携強化　業者様との信頼関係の維持", "自己評価": "A", "自己評価の理由": "各本部長、AMと随時情報共有を行い問題点がある場合は指摘出来る環境が出来ている", "上長評価": "A", "評価の理由": ""}], "process_total": "34.0", "special": null, "final_reason": "", "final_total": "84.4"}, {"empno": "9000321", "name": "河田 勉", "action_items": [{"施策": "ルミネ立川　集客改善　お客様数前年同月比改善", "手段": "ランチ改善等\n営業時間確認\n時間帯別集客分析\n土日祝キッズ需要調査（パズル、塗り絵）", "KPI": "A　105%以上\nB　100%以上\nC　90%以上\nD　85%以下", "スケジュール": "10月～2月実績", "目標ウェイト": "50", "振り返り": "客数前年同月比101.3%\n月に数日店舗勤務を行ないながら課題抽出し、改善案を提案\nランチ改善等⇒２月から実施\n営業時間確認⇒確認済み、変更なし\n時間帯別集客分析⇒全時間帯で要改善\n土日祝キッズ需要調査（パズル、塗り絵）⇒パズル、塗り絵については制作に実施要請済。現状未実施", "自己評価": "B", "上長評価": "B", "評価点数": "40.0"}, {"施策": "アプリ　CRR改善３０％以上（９月実績26%）", "手段": "CRR（新規登録者が翌月に来店したかどうかを計測）\n先月登録者の当月押印数÷先月登録者数\n・ステップ配信\n・会計時スタンプお声がけ\n・クーポン積極配信\n・ポイントアップ施策\n・新年お好みくじスクラッチ", "KPI": "A　30%以上\nB　20%以上\nC　15%以上\nD　10％以下", "スケジュール": "11月～2月実績", "目標ウェイト": "50", "振り返り": "先月登録者利用者数（アプリ起動者数）÷先月登録者数\n平均31.9%\n・ステップ配信⇒実施\n・会計時スタンプお声がけ⇒要請\n・クーポン積極配信⇒実施\n・ポイントアップ施策⇒未実施\n・新年お好みくじスクラッチ⇒実施", "自己評価": "A", "上長評価": "A", "評価点数": "50.0"}], "action_total": "54.0", "process_items": [{"評価項目": "Challenge　～おもろいことに挑戦するんや～", "評価基準": "A:0→1の新しい価値を組織にもたらす挑戦を自発的に行い、成果または影響を生み出している\nB:現状を大きく進化させる（1→100）取り組みや個人の成長を伴う挑戦を継続的に行っている\nC:与えられた課題に対しては取り組むが、挑戦の視点や自己成長への意識が弱い\nD:新しいことへの挑戦を避け、変化に対して消極的な姿勢が見られる", "目標": "有効な新規提案を積極的に提案できるよう取り組みます", "自己評価": "A", "自己評価の理由": "・デリバリー、アプリ、WEB広告、店舗送客、体験PR等、において積極的な提案を行ないました。AI活用についても積極的に習得に努めました。", "上長評価": "B", "評価の理由": ""}, {"評価項目": "Human　～世話焼きでは負けへんで～", "評価基準": "A:当社ならではの温かい接客・対応を徹底し、顧客・業者ともに強い信頼関係を築いている\nB:基本的な接客や対応ができており、顧客・業者との良好な関係を築けている\nC:指示されたことをこなすが、特別な気配りや当社らしい「世話焼き」の姿勢は弱い\nD:受動的な対応が多く、顧客・業者との関係構築ができていない", "目標": "所属企業、国籍、性別、アルバイト、社員、部署など隔たりなく、相互支援の意識で積極的に連携をとってコミュニケーションを図ってまいります。", "自己評価": "A", "自己評価の理由": "お取引先様、社内、PJ活動、ORA活動、店舗勤務においても部署間、地域間、役職、社内社外等の垣根に捉われず連携をとって取り組みました。", "上長評価": "A", "評価の理由": ""}, {"評価項目": "Idea　～常識になんでやねん～", "評価基準": "A:常識にとらわれない斬新なアイディアを生み出し、実行し、大きな成果を生み出している\nB:新しいアイディアを考え、実行しようと努力し、一定の成果を上げている\nC:アイディアを考えることはあるが、実行や成果への結びつきが弱い\nD:新しいアイディアの発想がなく、実行もせず、成果を生み出していない", "目標": "常識にとらわれず有効な提案ができるよう積極的に取り組みます", "自己評価": "A", "自己評価の理由": "現状の課題を探求し、改善するために情報収集を行ない、柔軟な視点で客観的な分析をするように努めました。", "上長評価": "B", "評価の理由": ""}, {"評価項目": "Borderless ～みんな違うからええんや～", "評価基準": "A:多様な働き方・価値観を理解し、部署間の垣根を越えて社内環境を整え、組織全体の活性化に貢献している\nB:多様性を考慮した業務改善に取り組み、組織の成長に貢献している\nC:基本的な業務はこなしているが、多様な価値観、部門間での協働の意識が低い\nD:決められた仕事をこなすだけで、組織の多様性や成長に全く寄与していない", "目標": "所属企業、国籍、性別、アルバイト、社員、部署など隔たりなく、相互支援の意識で積極的に連携をとってコミュニケーションを図ってまいります。", "自己評価": "A", "自己評価の理由": "年齢やキャリアに捉われずに、いろんな方の考え方や、意見に対しフラットに咀嚼できるように努めました。", "上長評価": "A", "評価の理由": ""}, {"評価項目": "One family　～千房という家族やねん～", "評価基準": "A:お客様・従業員・業者様と深い信頼関係を築き、チームの一体感を高めながら主体的に行動し、職場をより良くするための工夫や発信ができている\nB:職場の仲間や関係者とのつながりを大切にし、支え合いながら業務に取り組み、前向きな姿勢を持って働いている\nC:基本的な業務はこなしているが、仲間との連携やエンゲージメントの意識が薄い\nD:周囲とのつながりを意識せず、個人プレーが目立ち、職場の雰囲気を悪くする行動が見られる", "目標": "所属企業、国籍、性別、アルバイト、社員、部署など隔たりなく、相互支援の意識で積極的に連携をとってコミュニケーションを図ってまいります。", "自己評価": "A", "自己評価の理由": "お取引先様、社内、PJ活動、ORA活動、店舗勤務においても部署間、地域間、役職、社内社外等の垣根に捉われずワンファミリーの理念を基に連携をとって取り組みました。", "上長評価": "A", "評価の理由": ""}], "process_total": "36.0", "special": null, "final_reason": "", "final_total": "90.0"}, {"empno": "9000322", "name": "津﨑 卓也", "action_items": [{"施策": "修繕管理", "手段": "\"・修繕依頼・完了フローの標準化（依頼→見積→実施→報告）\n・各店舗の修繕履歴データベース化\n・修繕コストの年間推移分析\n・緊急対応・予防保全体制の整備\"", "KPI": "\"A： 対応率95％／報告精度・スピード高\nB： 完了率90％以上／報告・見積精度安定\nC： 完了率80％前後／報告遅延なし\nD： 一部店舗で遅延・報告漏れあり（完了率70％未満）\nE： 管理体制が不十分・修繕トラブル多発\"", "スケジュール": "", "目標ウェイト": "30", "振り返り": "", "自己評価": "B", "上長評価": "C", "評価点数": "18.0"}, {"施策": "台中出店", "手段": "\"・施工スケジュール管理（工程表・週次進捗ミーティング）\n・現地業者・本社・百貨店間の調整\n・什器・備品の輸送・設置・検査の確認\n・引渡し前チェックリストによる品質確認・是正\n・開店後フォロー（初期不具合・改善対応）\"", "KPI": "\"A： 工期・コスト・品質すべて計画内で完遂／関係者満足度高\nB： 小規模な遅延・追加費用発生あるも全体成果良好\nC： 計画通り引渡し完了（改善点残る）\nD： 工程・報告に遅延・調整不足あり\nE： 引渡しに支障／トラブル・コスト超過顕著\"", "スケジュール": "", "目標ウェイト": "30", "振り返り": "", "自己評価": "A", "上長評価": "A", "評価点数": "30.0"}, {"施策": "物件取得・提案", "手段": "\"・MVVや戦略に基づく出店候補地のリサーチ・情報収集\n・不動産会社・ディベロッパーとのネットワーク構築・情報共有\n・社内関係部署との連携による出店提案書作成\n・収益シミュレーション・立地分析資料の作成\n・現地調査・契約交渉\"", "KPI": "\"A： 1店舗以上の出店決定／候補物件提案６件以上／提案資料精度・収益性分析に高評価\nB： 出店候補提案４件以上／候補地現地調査・分析完了／協議進行中\nC： 出店候補提案３件以上／立地分析・社内報告あり／協議進行中\nD： 候補提案3件未満／分析・報告に不備あり／進捗停滞\nE： 提案件数・活動報告なし／出店決定に至らず\"", "スケジュール": "", "目標ウェイト": "30", "振り返り": "", "自己評価": "A", "上長評価": "B", "評価点数": "24.0"}, {"施策": "店舗開発実務", "手段": "https：//docs.google.com/spreadsheets/d/1KjgsNtET4q13bR8Mz0ED3VP9ZSL9Spar/edit?usp=sharing&ouid=100129961058967930495&rtpof=true&sd=true", "KPI": "", "スケジュール": "", "目標ウェイト": "10", "振り返り": "", "自己評価": "A", "上長評価": "A", "評価点数": "10.0"}], "action_total": "49.2", "process_items": [{"評価項目": "Challenge　～おもろいことに挑戦するんや～", "評価基準": "A:0→1の新しい価値を組織にもたらす挑戦を自発的に行い、成果または影響を生み出している\nB:現状を大きく進化させる（1→100）取り組みや個人の成長を伴う挑戦を継続的に行っている\nC:与えられた課題に対しては取り組むが、挑戦の視点や自己成長への意識が弱い\nD:新しいことへの挑戦を避け、変化に対して消極的な姿勢が見られる", "目標": "・物件提案\n・新業態物件提案", "自己評価": "B", "自己評価の理由": "現状は物件取得には至りませんでしたが冷静に分析を行い物件提案、改装提案は積極的に行うことができたと考えておりますが新業態やより斬新な発想を発信することができませんでした。", "上長評価": "B", "評価の理由": ""}, {"評価項目": "Human　～世話焼きでは負けへんで～", "評価基準": "A:当社ならではの温かい接客・対応を徹底し、顧客・業者ともに強い信頼関係を築いている\nB:基本的な接客や対応ができており、顧客・業者との良好な関係を築けている\nC:指示されたことをこなすが、特別な気配りや当社らしい「世話焼き」の姿勢は弱い\nD:受動的な対応が多く、顧客・業者との関係構築ができていない", "目標": "・ディベロッパー様との関係\n・業者様との工事トラブルゼロを目指し、事前調整", "自己評価": "A", "自己評価の理由": "社外の繋がりを大切に円滑に業務を進められるよう、ディベロッパー様との関係性や業者様とのコミュニケーションは大切に取り組んできております。", "上長評価": "A", "評価の理由": ""}, {"評価項目": "Idea　～常識になんでやねん～", "評価基準": "A:常識にとらわれない斬新なアイディアを生み出し、実行し、大きな成果を生み出している\nB:新しいアイディアを考え、実行しようと努力し、一定の成果を上げている\nC:アイディアを考えることはあるが、実行や成果への結びつきが弱い\nD:新しいアイディアの発想がなく、実行もせず、成果を生み出していない", "目標": "・家賃高騰環境下での賃料交渉　条件交渉\n・工事、修繕費用を抑えるアイディアや交渉努力", "自己評価": "A", "自己評価の理由": "賃料交渉は都度再契約時積極的に進めており一定の結果は感じることが出来ました。業者様への価格交渉含めて条件交渉術は今後も重要な能力だと考えておりますので引き続き磨いてまいります。", "上長評価": "B", "評価の理由": ""}, {"評価項目": "Borderless ～みんな違うからええんや～", "評価基準": "A:多様な働き方・価値観を理解し、部署間の垣根を越えて社内環境を整え、組織全体の活性化に貢献している\nB:多様性を考慮した業務改善に取り組み、組織の成長に貢献している\nC:基本的な業務はこなしているが、多様な価値観、部門間での協働の意識が低い\nD:決められた仕事をこなすだけで、組織の多様性や成長に全く寄与していない", "目標": "・店舗との修繕情報進捗フォーマットを統一\n・店舗からの修繕フローのみなおし", "自己評価": "B", "自己評価の理由": "修繕フローや進捗管理表作成し店舗からも修繕の進捗が確認しやすくなりました。", "上長評価": "A", "評価の理由": ""}, {"評価項目": "One family　～千房という家族やねん～", "評価基準": "A:お客様・従業員・業者様と深い信頼関係を築き、チームの一体感を高めながら主体的に行動し、職場をより良くするための工夫や発信ができている\nB:職場の仲間や関係者とのつながりを大切にし、支え合いながら業務に取り組み、前向きな姿勢を持って働いている\nC:基本的な業務はこなしているが、仲間との連携やエンゲージメントの意識が薄い\nD:周囲とのつながりを意識せず、個人プレーが目立ち、職場の雰囲気を悪くする行動が見られる", "目標": "・社内外とのトラブル案件を感情論にせず構造的に解決する姿勢を貫く", "自己評価": "B", "自己評価の理由": "社内外の設備や契約の窓口として冷静に努められるように取り組みました。", "上長評価": "A", "評価の理由": ""}], "process_total": "36.0", "special": null, "final_reason": "", "final_total": "85.2"}, {"empno": "9000323", "name": "松浦 さくら", "action_items": [{"施策": "SNSチーム", "手段": "\"・各媒体（X・Instagram・YouTube）の動画投稿計画立案\n・商品・店舗・体験・スタッフ紹介など多様なテーマ投稿\n・ハッシュタグ・字幕・BGM等の最適化で再生数を伸ばす\n・投稿後の分析（再生数・保存・コメントなど）を社内共有\"", "KPI": "\"A：25投稿以上・合計10万再生以上達成\nB：20投稿以上・合計7万再生以上\nC：15投稿以上・合計5万再生以上\nD：10投稿以上・合計3万再生未満\nE： 投稿10件未満・再生数低調（1万未満）\"", "スケジュール": "", "目標ウェイト": "60", "振り返り": "", "自己評価": "B", "上長評価": "B", "評価点数": "48.0"}, {"施策": "社内情報定期配信", "手段": "\"・各部署からの情報収集（店舗事例・販促・人事・開発など）\n・わかりやすいレイアウト・デザインでの配信資料作成\n・社員アンケートによる情報理解度・満足度調査\n・アクセス分析（閲覧率・開封率）のモニタリングと改善\"", "KPI": "\"A： 必要な情報が全て揃っており、関連情報も補足されている\nB： 必要な情報は揃っているが、補足情報が不足\nC： 一部情報が欠けているものの、重要な部分はカバーされている\nD： 重要な情報が多く欠けており、利用者が混乱する可能性がある\nE： 情報が非常に欠如しており、ほとんど意味がない\"", "スケジュール": "", "目標ウェイト": "30", "振り返り": "", "自己評価": "A", "上長評価": "B", "評価点数": "24.0"}, {"施策": "広報業務", "手段": "https：//docs.google.com/spreadsheets/d/1ksDtYPqbovCN_IioaVyuVY5fdKJbw5wy/edit?usp=sharing&ouid=100129961058967930495&rtpof=true&sd=true", "KPI": "\"A：81点以上\nB：75点～80点\nC：70点～74点\nD：60点～69点\nE：59点以下\"", "スケジュール": "", "目標ウェイト": "10", "振り返り": "", "自己評価": "C", "上長評価": "A", "評価点数": "10.0"}], "action_total": "49.2", "process_items": [{"評価項目": "Challenge　～おもろいことに挑戦するんや～", "評価基準": "A:0→1の新しい価値を組織にもたらす挑戦を自発的に行い、成果または影響を生み出している\nB:現状を大きく進化させる（1→100）取り組みや個人の成長を伴う挑戦を継続的に行っている\nC:与えられた課題に対しては取り組むが、挑戦の視点や自己成長への意識が弱い\nD:新しいことへの挑戦を避け、変化に対して消極的な姿勢が見られる", "目標": "新しいアイデアが浮かんだら積極的に取り組んでいく", "自己評価": "C", "自己評価の理由": "ルーティン化されている投稿内容となってしまい、新しい要素はあまり生み出せませんでした。", "上長評価": "C", "評価の理由": ""}, {"評価項目": "Human　～世話焼きでは負けへんで～", "評価基準": "A:当社ならではの温かい接客・対応を徹底し、顧客・業者ともに強い信頼関係を築いている\nB:基本的な接客や対応ができており、顧客・業者との良好な関係を築けている\nC:指示されたことをこなすが、特別な気配りや当社らしい「世話焼き」の姿勢は弱い\nD:受動的な対応が多く、顧客・業者との関係構築ができていない", "目標": "部署間を超えて柔軟に対応する", "自己評価": "C", "自己評価の理由": "頼まれたことはできるが自分から部署間を超えては動けていない", "上長評価": "C", "評価の理由": ""}, {"評価項目": "Idea　～常識になんでやねん～", "評価基準": "A:常識にとらわれない斬新なアイディアを生み出し、実行し、大きな成果を生み出している\nB:新しいアイディアを考え、実行しようと努力し、一定の成果を上げている\nC:アイディアを考えることはあるが、実行や成果への結びつきが弱い\nD:新しいアイディアの発想がなく、実行もせず、成果を生み出していない", "目標": "SNSの新しい投稿内容を考える", "自己評価": "C", "自己評価の理由": "Tiktokの動画内容は考えていますが、大きな変化はなかったと思います。", "上長評価": "B", "評価の理由": ""}, {"評価項目": "Borderless ～みんな違うからええんや～", "評価基準": "A:多様な働き方・価値観を理解し、部署間の垣根を越えて社内環境を整え、組織全体の活性化に貢献している\nB:多様性を考慮した業務改善に取り組み、組織の成長に貢献している\nC:基本的な業務はこなしているが、多様な価値観、部門間での協働の意識が低い\nD:決められた仕事をこなすだけで、組織の多様性や成長に全く寄与していない", "目標": "店舗の周年等やおすすめメニュー等を自分から発信、提案をする", "自己評価": "B", "自己評価の理由": "ぷれじでんと業態に偏ってしまいましたが周年や限定コースの情報が入ったら動画を撮るようにこころがけました。", "上長評価": "C", "評価の理由": ""}, {"評価項目": "One family　～千房という家族やねん～", "評価基準": "A:お客様・従業員・業者様と深い信頼関係を築き、チームの一体感を高めながら主体的に行動し、職場をより良くするための工夫や発信ができている\nB:職場の仲間や関係者とのつながりを大切にし、支え合いながら業務に取り組み、前向きな姿勢を持って働いている\nC:基本的な業務はこなしているが、仲間との連携やエンゲージメントの意識が薄い\nD:周囲とのつながりを意識せず、個人プレーが目立ち、職場の雰囲気を悪くする行動が見られる", "目標": "たくさんの千房ファンをつくるためにSNSの更新を続ける", "自己評価": "B", "自己評価の理由": "Tiktokの投稿を週１ペースで投稿できているので、少しずつですがフォロワーは増え続けています。", "上長評価": "B", "評価の理由": ""}], "process_total": "24.0", "special": null, "final_reason": "", "final_total": "73.2"}, {"empno": "9000324", "name": "伊藤 梓", "action_items": [{"施策": "制作業務", "手段": "・各部からの依頼を整理し、自分の能力を踏まえ、スケジュールを管理できている。\n・各部からの依頼を期日までに完了することができている。また、期日までに納品できない場合は事前に、理由や納品日をアナウンスすることができている。\n・制作過程において、費用が発生する場合は最善の方法を選択している\n・制作過程において改善点がないか模索し、業務効率化が図れるよう検討している。\n・制作過程では、自らの考えを上司やチームのメンバーに相談し、クライアントニーズに合わせながら調整している。\n・制作過程で生じた遅延やトラブルに関しては、その原因を特定するとともに対策を講じ、上司に報告している。\n・制作の進捗状況を定期的にチームメンバーや上司に報告し、作業プロセスの共有化を行っている。\n・担当者レベルでは調整の難しい内部のトラブル発生時には、上司の指示を仰ぎながら、不公平感のない筋を通した対応策をとっている。\n制作メンバーの作業状況に応じて、自らヘルプに入ったり、他の部門からの協力を上司に要請している。\n・緊急時に協力してくれる編集者、撮影スタッフ、外注業者など社外の業者と良好な関係を構築している。", "KPI": "A：81点以上\nB：75点～80点\nC：70点～74点\nD：60点～69点\nE：59点以下", "スケジュール": "10月～2月", "目標ウェイト": "10", "振り返り": "相談事、共有事項を積極的に行い、概ねトラブルも無く業務を進める事が出来た。", "自己評価": "A", "上長評価": "A", "評価点数": "10.0"}, {"施策": "制作業務", "手段": "・ブランドガイドラインに基づくデザイン制作\n・キャラクタープロフィール・世界観設定の明文化\n・社内関係者とのコンセプト共有会の開催\n・制作過程でのフィードバック・修正履歴管理\n・成果物を社内資料やSNSで展開・共有", "KPI": "A： ブランドイメージを的確に表現した制作物を納品。社内外から高評価。キャラクタープロフィール完成・社内展開済。\nB： 制作物の完成度高i.。キャラクター設定が確立し、複数案件で活用。\nC： 基本的な制作物は納品完了。品質に一部ばらつき。\nD： コンセプト理解不足、デザイン修正多発。ガイドライン逸脱あり。\nE： 制作未完・ブランドイメージに損害を与えるレベル。", "スケジュール": "10月～2月", "目標ウェイト": "30", "振り返り": "修正や変更、既存デザインありきでの業務が大半だったが、元のブランドイメージを損なわない様努め、一定の評価を得ている。", "自己評価": "A", "上長評価": "A", "評価点数": "30.0"}, {"施策": "進捗管理による\n納期厳守", "手段": "・案件ごとのスケジュール表作成・共有\n・進行会議・進捗報告の定例化（月次・週次）\n・リスク発生時の早期報告・代替提案\n・社内依頼部署との連携強化\n・制作フローの標準化（チェックリスト運用）", "KPI": "A： 納期遵守率95％、全案件で事前共有・報告体制が確立。進行表・報告資料が整備され、依頼部署からの信頼度高い。\nB： 納期遵守率90％以上、軽微な遅延のみ。進捗報告の定期運用が定着。\nC： 納期遵守率80％以上、進捗管理表はあるが運用にばらつき。\nD： 納期遵守率60％未満、管理体制に課題。報告・共有の遅れあり。\nE： 納期未遵守・報告なし、制作遅延により社内外へ影響発生。", "スケジュール": "10月～2月", "目標ウェイト": "30", "振り返り": "概ね納期内に完了している。線引きが曖昧な部分があるため、管理が出来るよう改善に努めたい。", "自己評価": "B", "上長評価": "B", "評価点数": "24.0"}, {"施策": "ECサイトデザイン", "手段": "・illustrator・Photoshop\n・商品・ブランド特性を踏まえたビジュアルコンセプト設計\n・サムネイル・バナーのデザイントーン統一（ブランドガイドライン準拠）\n・季節・キャンペーンごとの訴求テーマ設定とデザイン制作", "KPI": "A： すべての制作物でブランドトーンと訴求テーマが明確。ビジュアル完成度・訴　求力が高い。季節・商品別に多様なバリエーション展開。他部署からのリピート依頼・社内標準デザインとして活用実績あり。\nB： 訴求テーマに沿ったデザイン制作を80％以上実施。デザイン品質・一貫性ともに良好。改善提案を積極的に実施し、成果物が販促活用に寄与。\nC： デザイン制作は継続的に実施）。訴求力に一部弱さや修正頻度あり。一定のブランドトーンは維持。\nD： デザイン品質にばらつきがあり、ブランドトーンや訴求テーマが不明確。社内レビューで修正多発。\nE： 制作未完または品質が低く、ブランドイメージを損なう。訴求効果が得られず、活用されない制作物が発生。", "スケジュール": "10月～2月", "目標ウェイト": "30", "振り返り": "品質、一貫性は一定の水準を維持できた。一方で販促物の知識不足もあり、テーマ作りから行う作業に手間取りスケジュール通りに動けない事もあった。", "自己評価": "B", "上長評価": "B", "評価点数": "24.0"}], "action_total": "52.8", "process_items": [{"評価項目": "Challenge　～おもろいことに挑戦するんや～", "評価基準": "A:0→1の新しい価値を組織にもたらす挑戦を自発的に行い、成果または影響を生み出している\nB:現状を大きく進化させる（1→100）取り組みや個人の成長を伴う挑戦を継続的に行っている\nC:与えられた課題に対しては取り組むが、挑戦の視点や自己成長への意識が弱い\nD:新しいことへの挑戦を避け、変化に対して消極的な姿勢が見られる", "目標": "・自分の強みを活かし、主体的に業務やプロジェクトの推進を行う\n・専門学校生のイラスト作品へのアドバイスを行う\n・ブランドの価値を上げられるよう表現力を向上させる", "自己評価": "B", "自己評価の理由": "大きな成果、影響を生み出すまでには至らないが、挑戦や取り組みに積極的に行動するよう意識した。", "上長評価": "B", "評価の理由": ""}, {"評価項目": "Human　～世話焼きでは負けへんで～", "評価基準": "A:当社ならではの温かい接客・対応を徹底し、顧客・業者ともに強い信頼関係を築いている\nB:基本的な接客や対応ができており、顧客・業者との良好な関係を築けている\nC:指示されたことをこなすが、特別な気配りや当社らしい「世話焼き」の姿勢は弱い\nD:受動的な対応が多く、顧客・業者との関係構築ができていない", "目標": "・同じ担当、同じ部署に限らず、他社取引や協力関係相手とのコミュニュケーションを行う\n・社内の取り組みにおいて協力的に行う\n・部署問わず、自身のスキルを活かせる業務には積極的に取り組む", "自己評価": "A", "自己評価の理由": "コミュニケーションを大事に、相互の役割を円滑に果たせるよう協力的に動けた。", "上長評価": "A", "評価の理由": ""}, {"評価項目": "Idea　～常識になんでやねん～", "評価基準": "A:常識にとらわれない斬新なアイディアを生み出し、実行し、大きな成果を生み出している\nB:新しいアイディアを考え、実行しようと努力し、一定の成果を上げている\nC:アイディアを考えることはあるが、実行や成果への結びつきが弱い\nD:新しいアイディアの発想がなく、実行もせず、成果を生み出していない", "目標": "・新しいアイディアで業務の幅を広げる\n・業務改善策を考え出す", "自己評価": "B", "自己評価の理由": "業務改善への努力はあったが結果が出せているとは判断しにくく、業務の幅を広げる事が可能に出来る段階にまで継続して行う。", "上長評価": "B", "評価の理由": ""}, {"評価項目": "Borderless ～みんな違うからええんや～", "評価基準": "A:多様な働き方・価値観を理解し、部署間の垣根を越えて社内環境を整え、組織全体の活性化に貢献している\nB:多様性を考慮した業務改善に取り組み、組織の成長に貢献している\nC:基本的な業務はこなしているが、多様な価値観、部門間での協働の意識が低い\nD:決められた仕事をこなすだけで、組織の多様性や成長に全く寄与していない", "目標": "・社会全体を通して多様性を尊重（働き方・価値観）し、雰囲気作りや業務を円滑に行う", "自己評価": "A", "自己評価の理由": "社内はもちろん、社外においても相手を尊重し価値観を理解する姿勢を維持している。", "上長評価": "B", "評価の理由": ""}, {"評価項目": "One family　～千房という家族やねん～", "評価基準": "A:お客様・従業員・業者様と深い信頼関係を築き、チームの一体感を高めながら主体的に行動し、職場をより良くするための工夫や発信ができている\nB:職場の仲間や関係者とのつながりを大切にし、支え合いながら業務に取り組み、前向きな姿勢を持って働いている\nC:基本的な業務はこなしているが、仲間との連携やエンゲージメントの意識が薄い\nD:周囲とのつながりを意識せず、個人プレーが目立ち、職場の雰囲気を悪くする行動が見られる", "目標": "・仲間を尊重し、チームワークを活かして周囲をサポートする\n・様々な業務を通じて、相手から信頼を得られるよう努める", "自己評価": "A", "自己評価の理由": "仲間との信頼関係、チームの一体感を大事に心掛けている。", "上長評価": "A", "評価の理由": ""}], "process_total": "34.0", "special": null, "final_reason": "", "final_total": "86.8"}, {"empno": "9000327", "name": "櫻木 亮太", "action_items": [{"施策": "サラヤ全国衛生検査\n平均点", "手段": "", "KPI": "A：95点以上\nB：90点～94点\nC：85点～89点\nD：80点～84点\nE：79点以下", "スケジュール": "", "目標ウェイト": "20", "振り返り": "◇2025年サラヤ衛生検査\n・直営店舗平均　　94", "自己評価": "B", "上長評価": "B", "評価点数": "16.0"}, {"施策": "店舗臨店による商品クオリティチェックと店長の教科書に沿った衛生チェック(ベーシック）", "手段": "・月次の臨店スケジュール策定（関東・関西エリア計画的に）\n・チェックリストによる品質・衛生の点検\n・是正指導書の作成とフォローアップ\n・店長への衛生・商品指導のOJT実施\n・改善後の再検証（写真・レポート提出）", "KPI": "A：改善報告率100％／品質・衛生改善効果が顕著（評価平均90点以上）\nB： 改善報告率90％以上／平均評価85点以上\nC： 平均評価80点前後\nD： 臨店数・報告に一部漏れ\nE： 臨店・報告・改善行動なし、または是正遅延", "スケジュール": "", "目標ウェイト": "30", "振り返り": "・10月11月　ベーシックおすすめクオリティチェック結果　　平均95\n・12月1月2月　ベーシックおすすめクオリティチェック結果　平均94", "自己評価": "B", "上長評価": "B", "評価点数": "24.0"}, {"施策": "店舗臨店による商品クオリティチェックと店長の教科書に沿った衛生チェック（ぷれじでんと）", "手段": "・月次の臨店スケジュール策定（関東・関西エリア計画的に）\n・チェックリストによる品質・衛生の点検\n・是正指導書の作成とフォローアップ\n・店長への衛生・商品指導のOJT実施\n・改善後の再検証（写真・レポート提出）", "KPI": "A：改善報告率100％／品質・衛生改善効果が顕著（評価平均90点以上）\nB： 改善報告率90％以上／平均評価85点以上\nC： 平均評価80点前後\nD： 臨店数・報告に一部漏れ\nE： 臨店・報告・改善行動なし、または是正遅延", "スケジュール": "", "目標ウェイト": "30", "振り返り": "10月11月憩クオリティチェック結果　　平均94.75\n12月1月　憩クオリティチェック結果　　平均93.2\n年末年始コースクオリティチェック結果\t平均96.3\t\n\n合計平均　94.75", "自己評価": "B", "上長評価": "B", "評価点数": "24.0"}, {"施策": "商品企画\n実務評価", "手段": "'https://docs.google.com/spreadsheets/d/1ZTvc0o9I8pwipMts-lYUE4g_7Tq7B0Uy/edit?usp=sharing&ouid=100129961058967930495&rtpof=true&sd=true", "KPI": "A：81点以上\nB：75点～80点\nC：70点～74点\nD：60点～69点\nE：59点以下", "スケジュール": "", "目標ウェイト": "10", "振り返り": "※スプレッドシートに記載", "自己評価": "A", "上長評価": "A", "評価点数": "10.0"}, {"施策": "社内、社外講師\n研修制度計画・実施", "手段": "・請求書・支払処理を締日までに正確に入力・確認\n・システム操作手順・ルールの遵守\n・請求・発注データの二重チェック実施\n・入力・伝票・支払データの整合性確認\n・ミス発生時の原因分析と再発防止策の報告\n・購買データ（単価・仕入先情報）の更新・精度維持", "KPI": "A:95%以上\nB:70%以上～80％未満\nC:60%以上～70％未満\nD:50%以上～60％未満\nE:50％未満\"", "スケジュール": "", "目標ウェイト": "10", "振り返り": "締め日などの期日には確実に間に合うように動いています。\n仕入れ差額調整等のミスは減りましたがまだ操作漏れがありました。", "自己評価": "B", "上長評価": "B", "評価点数": "8.0"}, {"施策": "基礎的な購買業務の技術向上。", "手段": "・システム操作手順・ルールの遵守\n・請求・発注,価格改定等のデータの二重チェック実施\n・ミス発生時の原因分析と再発防止策の報告\n・購買データ（単価・仕入先情報）の更新・精度維持\n※この項目に関しては内藤が評価", "KPI": "A:95%以上\nB:70%以上～80％未満\nC:60%以上～70％未満\nD:50%以上～60％未満\nE:50％未満\"", "スケジュール": "", "目標ウェイト": "", "振り返り": "ガルフの商品登録に関しては理解でき自分だけでできることが増えました。今後は人に指導できるくらい技術の向上に努めてまいります。", "自己評価": "B", "上長評価": "B", "評価点数": ""}], "action_total": "49.2", "process_items": [{"評価項目": "Challenge　～おもろいことに挑戦するんや～", "評価基準": "A:0→1の新しい価値を組織にもたらす挑戦を自発的に行い、成果または影響を生み出している\nB:現状を大きく進化させる（1→100）取り組みや個人の成長を伴う挑戦を継続的に行っている\nC:与えられた課題に対しては取り組むが、挑戦の視点や自己成長への意識が弱い\nD:新しいことへの挑戦を避け、変化に対して消極的な姿勢が見られる", "目標": "お客様の記憶に残るお料理を任されたコースメニューの中で考案する。", "自己評価": "A", "自己評価の理由": "主にぷれじでんと業態のコースを考案し店舗勤務の際には自ら調理を行いました。お客様の反応は良好で【こんなの家では食べれない】など多くの意見をいただき、普段では味わえないような非日常のサービスを提供できたと思います。", "上長評価": "B", "評価の理由": ""}, {"評価項目": "Human　～世話焼きでは負けへんで～", "評価基準": "A:当社ならではの温かい接客・対応を徹底し、顧客・業者ともに強い信頼関係を築いている\nB:基本的な接客や対応ができており、顧客・業者との良好な関係を築けている\nC:指示されたことをこなすが、特別な気配りや当社らしい「世話焼き」の姿勢は弱い\nD:受動的な対応が多く、顧客・業者との関係構築ができていない", "目標": "ぷれじ店舗勤務についた際には担当させていただいたお客様と会話を広げお食事を楽しんでいただき、また必ず来ていただける接客をする。", "自己評価": "A", "自己評価の理由": "まずは楽しんでいただく事を第一に考えお食事のペースやシチュエーションに合わせての接客に努めました。", "上長評価": "B", "評価の理由": ""}, {"評価項目": "Idea　～常識になんでやねん～", "評価基準": "A:常識にとらわれない斬新なアイディアを生み出し、実行し、大きな成果を生み出している\nB:新しいアイディアを考え、実行しようと努力し、一定の成果を上げている\nC:アイディアを考えることはあるが、実行や成果への結びつきが弱い\nD:新しいアイディアの発想がなく、実行もせず、成果を生み出していない", "目標": "社内の既存のメニューをバージョンアップ、改革を行う。\n時代の流れを常にリサーチしそれに沿ったメニューの考案、企画。", "自己評価": "B", "自己評価の理由": "年末年始コースの発案や来期に向けてGM提案の流れを学びながら1年目を過ごしてきました。来期以降はもっと積極的な発言や行動を行ってまいります。", "上長評価": "B", "評価の理由": ""}, {"評価項目": "Borderless ～みんな違うからええんや～", "評価基準": "A:多様な働き方・価値観を理解し、部署間の垣根を越えて社内環境を整え、組織全体の活性化に貢献している\nB:多様性を考慮した業務改善に取り組み、組織の成長に貢献している\nC:基本的な業務はこなしているが、多様な価値観、部門間での協働の意識が低い\nD:決められた仕事をこなすだけで、組織の多様性や成長に全く寄与していない", "目標": "まだ会社全体の仕組みを理解する事は難しいのでまずは営業推進本部内でなにが行われているのかをしっかりと自分が把握し情報を共有、意見を出せるまでに成長する", "自己評価": "B", "自己評価の理由": "他部署の仕事を全て把握できるまでには至っておりませんがMTG等で話す機会が増え皆様がどのような業務に尽くされ千房のサービスが出来ているかのおおまかな仕組みは理解できました。\n来期からはもっと他部署との連携を意識しながら自分の業務の進め方を考えてまいります。", "上長評価": "B", "評価の理由": ""}, {"評価項目": "One family　～千房という家族やねん～", "評価基準": "A:お客様・従業員・業者様と深い信頼関係を築き、チームの一体感を高めながら主体的に行動し、職場をより良くするための工夫や発信ができている\nB:職場の仲間や関係者とのつながりを大切にし、支え合いながら業務に取り組み、前向きな姿勢を持って働いている\nC:基本的な業務はこなしているが、仲間との連携やエンゲージメントの意識が薄い\nD:周囲とのつながりを意識せず、個人プレーが目立ち、職場の雰囲気を悪くする行動が見られる", "目標": "各部署、各店舗、関東出張など赴いた際にまずは自分の存在を知っていただき仕事内容で認めていただける努力をする。\n現場では焼きの技術を磨き、内部の方に指名されヘルプに呼んでいただけるようになる。", "自己評価": "A", "自己評価の理由": "２・３カ月毎に関東店舗へ臨店と毎週末必ず店舗勤務には就き現場の空気を味わいながらさらにスタッフへの指導もしっかり行えたと思います。コミュニケーションを大事にし過ぎて距離感が近くなりすぎている感もありますが締める時は締めて厳しくチェックを行っています。今後も店舗スタッフへの直接の指導に注力しサービスのクオリティが向上するように努めてまいります。", "上長評価": "A", "評価の理由": ""}], "process_total": "32.0", "special": null, "final_reason": "", "final_total": "81.2"}]}</script>
+<script>
+/* ============================================================
+   考課後 人件費シミュレーション ダッシュボード — プロトタイプ
+   ============================================================ */
+
+const RAW = JSON.parse(document.getElementById('app-data').textContent);
+
+// live, mutable master (deep clone so we can edit + recalc without losing originals)
+let MASTER = JSON.parse(JSON.stringify(RAW.master));
+let EMP = JSON.parse(JSON.stringify(RAW.employees)); // { HD:[...], STORE:[...] }
+const EVAL_DETAIL = RAW.evalDetail || [];
+
+const normName = s => (s || '').normalize('NFKC').replace(/\s+/g, '');
+const EVAL_DETAIL_BY_NAME = {};
+EVAL_DETAIL.forEach(p => { EVAL_DETAIL_BY_NAME[normName(p.name)] = p; });
+
+function findEvalDetail(e) {
+  return EVAL_DETAIL_BY_NAME[normName(e.name)] || null;
+}
+
+const COMPANY_LABEL = { HD: '千房HD(株)', STORE: '千房株式会社' };
+const COMPANY_COLOR = { HD: '#22364f', STORE: '#a8462f' };
+
+const yen = n => (n === null || n === undefined) ? '—' : '¥' + Math.round(n).toLocaleString('ja-JP');
+const fmtScore = n => (n === null || n === undefined) ? '—' : (Math.round(n*10)/10).toString();
+const yenSigned = n => {
+  if (n === null || n === undefined) return '—';
+  const r = Math.round(n);
+  if (r === 0) return '¥0';
+  return (r > 0 ? '+¥' : '−¥') + Math.abs(r).toLocaleString('ja-JP');
+};
+
+/* ---------------- salary lookup against LIVE master ---------------- */
+function lookupByKey(key) {
+  if (!key || key === 'actual_current') return null;
+  const parts = key.split('/');
+  if (parts[0] === 'HQ') {
+    const [, role, grade] = parts;
+    return MASTER.hq?.[role]?.[grade]?.total ?? null;
+  }
+  if (parts[0] === 'MG') {
+    const [, grade] = parts;
+    return MASTER.store?.MG?.MG?.[grade]?.total ?? null;
+  }
+  const [cat, role, grade] = parts;
+  return MASTER.store?.[cat]?.[role]?.[grade]?.total ?? null;
+}
+
+function recomputeEmployees() {
+  ['HD', 'STORE'].forEach(co => {
+    EMP[co].forEach(e => {
+      const b = lookupByKey(e.before_key);
+      const a = lookupByKey(e.after_key);
+      e.before_salary = (b !== null) ? b : e.before_salary;
+      e.after_salary = (a !== null) ? a : e.after_salary;
+      e.diff = e.after_salary - e.before_salary;
+    });
+  });
+}
+
+/* ---------------- aggregation ---------------- */
+function companyTotals(co) {
+  const list = EMP[co];
+  const before = list.reduce((s, e) => s + (e.before_salary || 0), 0);
+  const after = list.reduce((s, e) => s + (e.after_salary || 0), 0);
+  return { count: list.length, before, after, diff: after - before };
+}
+
+function gradeBreakdown() {
+  let up = 0, down = 0, flat = 0;
+  ['HD', 'STORE'].forEach(co => EMP[co].forEach(e => {
+    if (e.diff > 0) up++; else if (e.diff < 0) down++; else flat++;
+  }));
+  return { up, down, flat, total: up + down + flat };
+}
+
+/* ================= DASHBOARD ================= */
+function renderSummaryCards() {
+  const grid = document.getElementById('summaryGrid');
+  const store = companyTotals('STORE');
+  const hd = companyTotals('HD');
+  const total = {
+    count: store.count + hd.count,
+    before: store.before + hd.before,
+    after: store.after + hd.after,
+    diff: (store.after + hd.after) - (store.before + hd.before)
+  };
+
+  const cardHtml = (label, color, t, isTotal) => `
+    <div class="summary-card ${isTotal ? 'total' : ''}">
+      <div class="label"><span class="dot" style="background:${color}"></span>${label}
+        <span class="headcount">（${t.count}名）</span>
+      </div>
+      <div class="big">${yen(t.after)}</div>
+      <div class="sub-row">
+        <span>考課前　${yen(t.before)}</span>
+        <b class="${t.diff > 0 ? 'delta-up' : (t.diff < 0 ? 'delta-down' : '')}">${yenSigned(t.diff)}</b>
+      </div>
+    </div>`;
+
+  grid.innerHTML =
+    cardHtml(COMPANY_LABEL.STORE, COMPANY_COLOR.STORE, store, false) +
+    cardHtml(COMPANY_LABEL.HD, COMPANY_COLOR.HD, hd, false) +
+    cardHtml('グループ合計', '#8590a1', total, true) +
+    `<div class="summary-card">
+      <div class="label"><span class="dot" style="background:#1f7a4d"></span>月次人件費増減率</div>
+      <div class="big">${total.before ? ((total.diff / total.before) * 100).toFixed(2) : '0.00'}%</div>
+      <div class="sub-row"><span>年換算（×12ヶ月）</span><b class="${total.diff>0?'delta-up':(total.diff<0?'delta-down':'')}">${yenSigned(total.diff * 12)}</b></div>
+    </div>`;
+}
+
+let chartInstance = null;
+function renderChart() {
+  if (typeof Chart === 'undefined') { showChartFallback(); return; }
+  document.querySelector('.chart-wrap').innerHTML = '<canvas id="companyChart"></canvas>';
+  const store = companyTotals('STORE');
+  const hd = companyTotals('HD');
+  const ctx = document.getElementById('companyChart').getContext('2d');
+  const data = {
+    labels: [COMPANY_LABEL.STORE, COMPANY_LABEL.HD, 'グループ合計'],
+    datasets: [
+      {
+        label: '考課前（月額合計）',
+        data: [store.before, hd.before, store.before + hd.before],
+        backgroundColor: '#c9c2ac',
+        borderRadius: 2,
+        maxBarThickness: 56
+      },
+      {
+        label: '考課後（月額合計）',
+        data: [store.after, hd.after, store.after + hd.after],
+        backgroundColor: '#a8462f',
+        borderRadius: 2,
+        maxBarThickness: 56
+      }
+    ]
+  };
+  if (chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(ctx, {
+    type: 'bar',
+    data,
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'top', labels: { font: { family: "'Zen Kaku Gothic New'", size: 12 }, boxWidth: 12 } },
+        tooltip: {
+          callbacks: { label: (c) => `${c.dataset.label}: ${yen(c.raw)}` }
+        }
+      },
+      scales: {
+        y: { ticks: { callback: v => '¥' + (v/10000).toLocaleString('ja-JP') + '万', font:{size:11} }, grid:{color:'#eee6d8'} },
+        x: { ticks: { font: { family: "'Zen Kaku Gothic New'", size: 12.5, weight: '600' } }, grid:{display:false} }
+      }
+    }
+  });
+}
+
+function renderBreakdown() {
+  const b = gradeBreakdown();
+  document.getElementById('breakdownGrid').innerHTML = `
+    <div class="bd-card up" data-bucket="up" role="button" tabindex="0"><div class="n">${b.up}名</div><div class="lbl">昇給 (UP)</div></div>
+    <div class="bd-card down" data-bucket="down" role="button" tabindex="0"><div class="n">${b.down}名</div><div class="lbl">降給 (DOWN)</div></div>
+    <div class="bd-card flat" data-bucket="flat" role="button" tabindex="0"><div class="n">${b.flat}名</div><div class="lbl">変更なし</div></div>
+    <div class="bd-card total2" data-bucket="all" role="button" tabindex="0"><div class="n">${b.total}名</div><div class="lbl">評価対象者合計</div></div>
+  `;
+}
+
+const BUCKET_LABEL = { up: '昇給 (UP) 対象者', down: '降給 (DOWN) 対象者', flat: '変更なし 対象者', all: '評価対象者 全員' };
+
+function openBucketListModal(bucket) {
+  const all = [...EMP.HD.map(e => ({...e, co: 'HD'})), ...EMP.STORE.map(e => ({...e, co: 'STORE'}))];
+  let rows = all;
+  if (bucket === 'up') rows = all.filter(e => e.diff > 0);
+  else if (bucket === 'down') rows = all.filter(e => e.diff < 0);
+  else if (bucket === 'flat') rows = all.filter(e => e.diff === 0);
+  rows = rows.slice().sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+
+  document.getElementById('detailModalTitle').textContent = `${BUCKET_LABEL[bucket]}（${rows.length}名）`;
+  const body = document.getElementById('detailModalBody');
+  body.innerHTML = `
+    <div class="table-wrap tall">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>会社</th><th>部署・所属</th><th>氏名</th><th>現役職</th><th>考課後役職</th>
+            <th class="num">現給与</th><th class="num">考課後給与</th><th class="num">差額</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map(e => `
+            <tr>
+              <td>${COMPANY_LABEL[e.co]}</td>
+              <td>${e.dept || ''}</td>
+              <td>${e.name}</td>
+              <td>${e.current_role || '—'}</td>
+              <td>${e.after_role || '—'}</td>
+              <td class="num">${yen(e.before_salary)}</td>
+              <td class="num">${yen(e.after_salary)}</td>
+              <td class="num ${e.diff > 0 ? 'pos' : (e.diff < 0 ? 'neg' : 'zero')}">${yenSigned(e.diff)}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+  document.getElementById('detailModalOverlay').classList.remove('hidden');
+}
+
+document.getElementById('breakdownGrid').addEventListener('click', e => {
+  const card = e.target.closest('.bd-card');
+  if (!card) return;
+  openBucketListModal(card.dataset.bucket);
+});
+document.getElementById('breakdownGrid').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const card = e.target.closest('.bd-card');
+  if (!card) return;
+  e.preventDefault();
+  openBucketListModal(card.dataset.bucket);
+});
+
+function deptTotals() {
+  const groups = {}; // key: co|dept
+  const order = [];
+  ['STORE', 'HD'].forEach(co => {
+    EMP[co].forEach(e => {
+      const key = `${co}|${e.dept || '（所属未設定）'}`;
+      if (!groups[key]) {
+        groups[key] = { co, dept: e.dept || '（所属未設定）', count: 0, before: 0, after: 0 };
+        order.push(key);
+      }
+      groups[key].count++;
+      groups[key].before += e.before_salary || 0;
+      groups[key].after += e.after_salary || 0;
+    });
+  });
+  return order.map(k => groups[k]);
+}
+
+function renderDeptTotals() {
+  const rows = deptTotals();
+  const tbody = document.querySelector('#deptTotalsTable tbody');
+  tbody.innerHTML = rows.map(g => {
+    const diff = g.after - g.before;
+    return `
+    <tr>
+      <td>${COMPANY_LABEL[g.co]}</td>
+      <td>${g.dept}</td>
+      <td class="num">${g.count}名</td>
+      <td class="num">${yen(g.before)}</td>
+      <td class="num">${yen(g.after)}</td>
+      <td class="num ${diff > 0 ? 'pos' : (diff < 0 ? 'neg' : 'zero')}">${yenSigned(diff)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderDashboard() {
+  renderSummaryCards();
+  try { renderChart(); } catch (err) { console.error('chart render failed', err); showChartFallback(); }
+  renderBreakdown();
+  renderDeptTotals();
+}
+
+function showChartFallback() {
+  const wrap = document.querySelector('.chart-wrap');
+  if (!wrap || wrap.dataset.fallback) return;
+  wrap.dataset.fallback = '1';
+  const store = companyTotals('STORE');
+  const hd = companyTotals('HD');
+  const rows = [
+    [COMPANY_LABEL.STORE, store, COMPANY_COLOR.STORE],
+    [COMPANY_LABEL.HD, hd, COMPANY_COLOR.HD],
+    ['グループ合計', { before: store.before + hd.before, after: store.after + hd.after }, '#8590a1']
+  ];
+  const max = Math.max(...rows.map(r => Math.max(r[1].before, r[1].after))) || 1;
+  wrap.innerHTML = `<div class="chart-fallback">` + rows.map(([label, t, color]) => `
+    <div class="cf-row">
+      <div class="cf-label">${label}</div>
+      <div class="cf-bars">
+        <div class="cf-bar-line"><span class="cf-tag">考課前</span><div class="cf-bar-track"><div class="cf-bar before" style="width:${(t.before/max*100).toFixed(1)}%"></div></div><span class="cf-val">${yen(t.before)}</span></div>
+        <div class="cf-bar-line"><span class="cf-tag">考課後</span><div class="cf-bar-track"><div class="cf-bar after" style="width:${(t.after/max*100).toFixed(1)}%;background:${color}"></div></div><span class="cf-val">${yen(t.after)}</span></div>
+      </div>
+    </div>`).join('') + `</div>`;
+}
+
+/* ================= ROSTER ================= */
+let rosterCompany = 'STORE';
+let rosterSort = null; // null = default grouped-by-dept + role-order; otherwise {key, dir} overrides intra-group order
+let roleFilterSelected = { STORE: 'all', HD: 'all' }; // 考課前(current)役職での絞り込み
+
+const ROLE_RANK_STORE = { 'MG': 0, '店長': 1, '主任': 2, '一般社員': 3 };
+const ROLE_RANK_HQ = {
+  '部長級': 0, '次長級': 1, '課長級': 2, '課長代理級': 3,
+  '社員4級': 4, '社員3級': 5, '社員2級': 6, '社員1級': 7,
+  'MG': 8, '店長': 9, '主任': 10, '一般社員': 11
+};
+
+const ROLE_NAMES = ['課長代理級','社員4級','社員3級','社員2級','社員1級','部長級','次長級','課長級','一般社員','店長','主任','MG']
+  .sort((a,b) => b.length - a.length);
+
+function parseRoleRank(label) {
+  if (!label) return { role: '', rank: null };
+  let s = String(label).normalize('NFKC').trim();
+  s = s.replace(/[（(][^）(]*据置[^）)]*[）)]/, '').trim();
+  const matchedRole = ROLE_NAMES.find(name => s.startsWith(name));
+  if (matchedRole) {
+    const rest = s.slice(matchedRole.length).trim();
+    const mCat = rest.match(/^[（(]([A-Za-z]{1,2})[）)]\s*(\d+)/);
+    if (mCat) return { role: matchedRole, cat: mCat[1].toUpperCase(), rank: parseInt(mCat[2], 10) };
+    const mNum = rest.match(/(\d+)/);
+    return { role: matchedRole, rank: mNum ? parseInt(mNum[1], 10) : null };
+  }
+  // fallback: role text up to trailing digits
+  const ALIAS = { '部長': '部長級', '次長': '次長級', '課長': '課長級', '課長代理': '課長代理級' };
+  const m2 = s.match(/^(.*?)(\d+)/);
+  if (m2) {
+    let role = m2[1].trim();
+    role = ALIAS[role] || role;
+    return { role, rank: parseInt(m2[2], 10) };
+  }
+  return { role: ALIAS[s] || s, rank: null };
+}
+
+function attachParsedRoleRank(list) {
+  list.forEach(e => {
+    const cur = parseRoleRank(e.current_grade_label);
+    const aft = parseRoleRank(e.after_grade_label);
+    e.current_role = cur.role;
+    e.current_rank = cur.rank;
+    e.after_role = aft.role;
+    e.after_rank = aft.rank;
+  });
+}
+attachParsedRoleRank(EMP.HD);
+attachParsedRoleRank(EMP.STORE);
+
+function roleRankOf(e) {
+  const map = rosterCompany === 'STORE' ? ROLE_RANK_STORE : ROLE_RANK_HQ;
+  return map[e.current_role] ?? 50;
+}
+
+function distinctRolesForCompany(co) {
+  const map = co === 'STORE' ? ROLE_RANK_STORE : ROLE_RANK_HQ;
+  const seen = new Set(EMP[co].map(e => e.current_role).filter(Boolean));
+  return Object.keys(map).filter(r => seen.has(r)).concat([...seen].filter(r => !(r in map)));
+}
+
+function renderRoleFilterButtons() {
+  const roles = distinctRolesForCompany(rosterCompany);
+  const sel = roleFilterSelected[rosterCompany];
+  const wrap = document.getElementById('roleFilterButtons');
+  wrap.innerHTML = [`<button class="role-btn ${sel==='all'?'active':''}" data-role="all">すべて</button>`]
+    .concat(roles.map(r => `<button class="role-btn ${sel===r?'active':''}" data-role="${r}">${r}</button>`))
+    .join('');
+}
+
+function rosterRows() {
+  let rows = [...EMP[rosterCompany]];
+  const q = document.getElementById('rosterSearch').value.trim();
+  const filt = document.getElementById('rosterFilter').value;
+  const roleSel = roleFilterSelected[rosterCompany];
+  if (roleSel !== 'all') rows = rows.filter(e => e.current_role === roleSel);
+  if (q) {
+    rows = rows.filter(e => (e.name && e.name.includes(q)) || (e.dept && e.dept.includes(q)));
+  }
+  if (filt === 'up') rows = rows.filter(e => e.diff > 0);
+  else if (filt === 'down') rows = rows.filter(e => e.diff < 0);
+  else if (filt === 'flat') rows = rows.filter(e => e.diff === 0);
+  return rows;
+}
+
+function sortWithinGroup(rows) {
+  if (rosterSort) {
+    const { key, dir } = rosterSort;
+    rows.sort((a, b) => {
+      let av = a[key], bv = b[key];
+      if (typeof av === 'string' || typeof bv === 'string') {
+        av = (av ?? '').toString(); bv = (bv ?? '').toString();
+        return dir * av.localeCompare(bv, 'ja');
+      }
+      av = av ?? -Infinity; bv = bv ?? -Infinity;
+      return dir * (av - bv);
+    });
+    return rows;
+  }
+  // default: role rank asc, then grade desc (higher grade first), then name
+  rows.sort((a, b) => {
+    const rr = roleRankOf(a) - roleRankOf(b);
+    if (rr !== 0) return rr;
+    const ag = a.current_rank ?? 0, bg = b.current_rank ?? 0;
+    if (ag !== bg) return bg - ag;
+    return (a.name || '').localeCompare(b.name || '', 'ja');
+  });
+  return rows;
+}
+
+function groupByDept(rows) {
+  const order = [];
+  const groups = {};
+  rows.forEach(e => {
+    const key = e.dept || '（所属未設定）';
+    if (!groups[key]) { groups[key] = []; order.push(key); }
+    groups[key].push(e);
+  });
+  return order.map(key => ({ dept: key, rows: sortWithinGroup(groups[key]) }));
+}
+
+function rankCell(rank) {
+  return (rank === null || rank === undefined) ? '—' : rank;
+}
+
+function evalBucket(score) {
+  if (score === null || score === undefined) return null;
+  if (score < 60) return { cls: 'down', label: '降級・降格検討対象' };
+  if (score < 80) return { cls: 'flat', label: '現行維持対象' };
+  return { cls: 'up', label: '昇給検討対象' };
+}
+
+function rowHtml(e) {
+  const eb = evalBucket(e.score);
+  const detail = findEvalDetail(e);
+  return `
+    <tr>
+      <td>${e.dept || ''}</td>
+      <td>${e.name}</td>
+      <td>${e.current_role || '—'}</td>
+      <td class="num">${rankCell(e.current_rank)}</td>
+      <td class="num">${fmtScore(e.score)} ${detail ? `<button class="detail-btn" data-id="${e.id}">詳細</button>` : ''}</td>
+      <td>${eb ? `<span class="tag ${eb.cls}">${eb.label}</span>` : '—'}</td>
+      <td>${e.after_role || '—'} ${e.diff !== 0 ? `<span class="tag ${e.diff>0?'up':'down'}">${e.diff>0?'UP':'DOWN'}</span>` : ''}</td>
+      <td class="num">${rankCell(e.after_rank)}</td>
+      <td class="num">${yen(e.before_salary)}</td>
+      <td class="num">${yen(e.after_salary)}</td>
+      <td class="num ${e.diff > 0 ? 'pos' : (e.diff < 0 ? 'neg' : 'zero')}">${yenSigned(e.diff)}</td>
+      <td class="comment-cell">${e.comment || ''}</td>
+    </tr>`;
+}
+
+function subtotalHtml(g) {
+  const before = g.rows.reduce((s,e)=>s+(e.before_salary||0),0);
+  const after = g.rows.reduce((s,e)=>s+(e.after_salary||0),0);
+  const diff = after - before;
+  return `
+    <tr class="subtotal-row">
+      <td colspan="8">${g.dept} 小計（${g.rows.length}名）</td>
+      <td class="num">${yen(before)}</td>
+      <td class="num">${yen(after)}</td>
+      <td class="num ${diff>0?'pos':(diff<0?'neg':'zero')}">${yenSigned(diff)}</td>
+      <td></td>
+    </tr>`;
+}
+
+function renderRoster() {
+  document.getElementById('rosterTitle').textContent = `${COMPANY_LABEL[rosterCompany]} 考課一覧`;
+  renderRoleFilterButtons();
+  const rows = rosterRows();
+  const groups = groupByDept(rows);
+  const tbody = document.querySelector('#rosterTable tbody');
+  tbody.innerHTML = groups.map(g => `
+    <tr class="group-row"><td colspan="12">${g.dept} <span class="group-count">${g.rows.length}名</span></td></tr>
+    ${g.rows.map(rowHtml).join('')}
+    ${subtotalHtml(g)}
+  `).join('');
+
+  const before = rows.reduce((s,e)=>s+(e.before_salary||0),0);
+  const after = rows.reduce((s,e)=>s+(e.after_salary||0),0);
+  document.querySelector('#rosterTable tfoot').innerHTML = `
+    <tr>
+      <td colspan="8">表示中 ${rows.length}名 合計</td>
+      <td class="num">${yen(before)}</td>
+      <td class="num">${yen(after)}</td>
+      <td class="num ${after-before>0?'pos':(after-before<0?'neg':'zero')}">${yenSigned(after-before)}</td>
+      <td></td>
+    </tr>`;
+
+  document.querySelectorAll('#rosterTable th[data-key]').forEach(th => {
+    th.classList.add('sortable-col');
+    th.innerHTML = th.textContent.replace(/\s*[▲▼]$/,'') +
+      (rosterSort && th.dataset.key === rosterSort.key ? `<span class="sort-arrow">${rosterSort.dir===1?'▲':'▼'}</span>` : '');
+  });
+}
+
+/* ================= MASTER TABLES ================= */
+const HQ_ROLE_ORDER = ['部長級','次長級','課長級','課長代理級','社員4級','社員3級','社員2級','社員1級'];
+const STORE_CAT_ORDER = ['A','B','C','D','BD','CD'];
+const STORE_ROLE_ORDER = ['店長','主任','一般社員'];
+
+function buildHqMasterHtml() {
+  return HQ_ROLE_ORDER.filter(r => MASTER.hq[r]).map(role => {
+    const grades = Object.keys(MASTER.hq[role]).sort((a,b)=>+a-+b);
+    const rows = grades.map(g => {
+      const cell = MASTER.hq[role][g];
+      return `<tr>
+        <td>${g}</td>
+        <td><input type="number" data-scope="hq" data-role="${role}" data-grade="${g}" data-field="base" value="${cell.base}"></td>
+        <td><input type="number" data-scope="hq" data-role="${role}" data-grade="${g}" data-field="allowance" value="${cell.allowance}"></td>
+        <td class="total-cell" data-total-for="hq|${role}|${g}">${yen(cell.base + cell.allowance)}</td>
+      </tr>`;
+    }).join('');
+    return `<div class="master-role-panel">
+      <h3>${role} <span class="cat-chip">グレード1〜${grades.length}</span></h3>
+      <div class="master-grid-wrap"><table class="master-table">
+        <thead><tr><th>グレード</th><th>基本給</th><th>役職手当</th><th>総支給額</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+    </div>`;
+  }).join('');
+}
+
+function buildStoreMasterHtml() {
+  let html = '';
+  STORE_CAT_ORDER.filter(c => MASTER.store[c]).forEach(cat => {
+    STORE_ROLE_ORDER.filter(r => MASTER.store[cat][r]).forEach(role => {
+      const grades = Object.keys(MASTER.store[cat][role]).sort((a,b)=>+a-+b);
+      const rows = grades.map(g => {
+        const cell = MASTER.store[cat][role][g];
+        return `<tr>
+          <td>${g}</td>
+          <td><input type="number" data-scope="store" data-cat="${cat}" data-role="${role}" data-grade="${g}" data-field="base" value="${cell.base}"></td>
+          <td><input type="number" data-scope="store" data-cat="${cat}" data-role="${role}" data-grade="${g}" data-field="allowance" value="${cell.allowance}"></td>
+          <td class="total-cell" data-total-for="store|${cat}|${role}|${g}">${yen(cell.base + cell.allowance)}</td>
+        </tr>`;
+      }).join('');
+      html += `<div class="master-role-panel">
+        <h3>${role} <span class="cat-chip">${cat}社員</span></h3>
+        <div class="master-grid-wrap"><table class="master-table">
+          <thead><tr><th>グレード</th><th>基本給</th><th>役職手当</th><th>総支給額</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table></div>
+      </div>`;
+    });
+  });
+  // MG table
+  const mgGrades = Object.keys(MASTER.store.MG.MG).sort((a,b)=>+a-+b);
+  const mgRows = mgGrades.map(g => {
+    const cell = MASTER.store.MG.MG[g];
+    return `<tr>
+      <td>${g}</td>
+      <td><input type="number" data-scope="store" data-cat="MG" data-role="MG" data-grade="${g}" data-field="base" value="${cell.base}"></td>
+      <td><input type="number" data-scope="store" data-cat="MG" data-role="MG" data-grade="${g}" data-field="allowance" value="${cell.allowance}"></td>
+      <td class="total-cell" data-total-for="store|MG|MG|${g}">${yen(cell.base + cell.allowance)}</td>
+    </tr>`;
+  }).join('');
+  html += `<div class="master-role-panel">
+    <h3>マネージャー(MG) <span class="cat-chip">全社共通</span></h3>
+    <div class="master-grid-wrap"><table class="master-table">
+      <thead><tr><th>グレード</th><th>基本給</th><th>役職手当</th><th>総支給額</th></tr></thead>
+      <tbody>${mgRows}</tbody>
+    </table></div>
+  </div>`;
+  return html;
+}
+
+function renderMaster() {
+  document.getElementById('masterHqPanel').innerHTML = buildHqMasterHtml();
+  document.getElementById('masterStorePanel').innerHTML = buildStoreMasterHtml();
+  attachMasterInputListeners();
+}
+
+function attachMasterInputListeners() {
+  document.querySelectorAll('.master-table input').forEach(inp => {
+    inp.addEventListener('input', () => {
+      const { scope, role, grade, field, cat } = inp.dataset;
+      const val = parseFloat(inp.value) || 0;
+      let cell, totalSelector;
+      if (scope === 'hq') {
+        cell = MASTER.hq[role][grade];
+        totalSelector = `[data-total-for="hq|${role}|${grade}"]`;
+      } else {
+        cell = MASTER.store[cat][role][grade];
+        totalSelector = `[data-total-for="store|${cat}|${role}|${grade}"]`;
+      }
+      cell[field] = val;
+      const totalCell = document.querySelector(totalSelector);
+      if (totalCell) totalCell.textContent = yen(cell.base + cell.allowance);
+    });
+  });
+}
+
+/* ================= NAV / EVENTS ================= */
+function switchView(view) {
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
+  document.getElementById('view-' + view).classList.remove('hidden');
+  if (view === 'dashboard') renderDashboard();
+  if (view === 'roster') renderRoster();
+  if (view === 'master') renderMaster();
+}
+
+document.getElementById('mainNav').addEventListener('click', e => {
+  const btn = e.target.closest('.nav-btn');
+  if (btn) switchView(btn.dataset.view);
+});
+
+document.getElementById('rosterTabs').addEventListener('click', e => {
+  const btn = e.target.closest('.subtab-btn');
+  if (!btn) return;
+  document.querySelectorAll('#rosterTabs .subtab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  rosterCompany = btn.dataset.company;
+  rosterSort = null; // reset to default grouped/role-order view on company switch
+  renderRoster();
+});
+
+document.getElementById('rosterSearch').addEventListener('input', renderRoster);
+document.getElementById('rosterFilter').addEventListener('change', renderRoster);
+
+document.getElementById('roleFilterButtons').addEventListener('click', e => {
+  const btn = e.target.closest('.role-btn');
+  if (!btn) return;
+  roleFilterSelected[rosterCompany] = btn.dataset.role;
+  renderRoster();
+});
+
+document.querySelector('#rosterTable thead').addEventListener('click', e => {
+  const th = e.target.closest('th[data-key]');
+  if (!th) return;
+  const key = th.dataset.key;
+  if (rosterSort && rosterSort.key === key) rosterSort.dir *= -1;
+  else rosterSort = { key, dir: 1 };
+  renderRoster();
+});
+
+document.getElementById('masterTabs').addEventListener('click', e => {
+  const btn = e.target.closest('.subtab-btn');
+  if (!btn) return;
+  document.querySelectorAll('#masterTabs .subtab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const which = btn.dataset.master;
+  document.getElementById('masterHqPanel').classList.toggle('hidden', which !== 'hq');
+  document.getElementById('masterStorePanel').classList.toggle('hidden', which !== 'store');
+});
+
+document.getElementById('recalcBtn').addEventListener('click', () => {
+  recomputeEmployees();
+  const status = document.getElementById('recalcStatus');
+  status.textContent = '再計算しました。ダッシュボード・考課一覧に反映されています。';
+  status.classList.add('show');
+  setTimeout(() => status.classList.remove('show'), 3500);
+  // refresh totals shown live even while on master view
+  renderDashboard();
+});
+
+/* ================= EVAL DETAIL MODAL ================= */
+function esc(s) {
+  return (s || '').toString()
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function nl2br(s) { return esc(s).replace(/\n/g, '<br>'); }
+
+const GRADE_TAG_CLASS = { A: 'gtag-a', B: 'gtag-b', C: 'gtag-c', D: 'gtag-d', E: 'gtag-e' };
+function gradeTag(letter) {
+  if (!letter) return '';
+  const cls = GRADE_TAG_CLASS[letter.trim().toUpperCase()] || '';
+  return `<span class="grade-tag ${cls}">${esc(letter)}</span>`;
+}
+
+function actionItemHtml(item, idx) {
+  return `
+    <div class="detail-item">
+      <div class="detail-item-head">
+        <span class="detail-item-no">施策 ${idx + 1}</span>
+        <span class="detail-item-title">${esc(item['施策'])}</span>
+        <span class="detail-item-weight">ウェイト ${esc(item['目標ウェイト'] || '—')}</span>
+        <span class="detail-item-score">${esc(item['評価点数'] || '—')}点</span>
+      </div>
+      ${item['手段'] ? `<div class="detail-row"><div class="detail-label">手段</div><div class="detail-text">${nl2br(item['手段'])}</div></div>` : ''}
+      ${item['KPI'] ? `<div class="detail-row"><div class="detail-label">KPI／評価基準</div><div class="detail-text">${nl2br(item['KPI'])}</div></div>` : ''}
+      ${item['スケジュール'] ? `<div class="detail-row"><div class="detail-label">スケジュール</div><div class="detail-text">${nl2br(item['スケジュール'])}</div></div>` : ''}
+      ${item['振り返り'] ? `<div class="detail-row"><div class="detail-label">振り返り</div><div class="detail-text">${nl2br(item['振り返り'])}</div></div>` : ''}
+      <div class="detail-eval-row">
+        <span>自己評価 ${gradeTag(item['自己評価'])}</span>
+        <span>上長評価 ${gradeTag(item['上長評価'])}</span>
+      </div>
+    </div>`;
+}
+
+function processItemHtml(item, idx) {
+  return `
+    <div class="detail-item">
+      <div class="detail-item-head">
+        <span class="detail-item-no">${idx + 1}</span>
+        <span class="detail-item-title">${esc(item['評価項目'])}</span>
+      </div>
+      ${item['評価基準'] ? `<div class="detail-row"><div class="detail-label">評価基準</div><div class="detail-text small">${nl2br(item['評価基準'])}</div></div>` : ''}
+      ${item['目標'] ? `<div class="detail-row"><div class="detail-label">目標</div><div class="detail-text">${nl2br(item['目標'])}</div></div>` : ''}
+      ${item['自己評価の理由'] ? `<div class="detail-row"><div class="detail-label">自己評価の理由</div><div class="detail-text">${nl2br(item['自己評価の理由'])}</div></div>` : ''}
+      ${item['評価の理由'] ? `<div class="detail-row"><div class="detail-label">評価の理由</div><div class="detail-text">${nl2br(item['評価の理由'])}</div></div>` : ''}
+      <div class="detail-eval-row">
+        <span>自己評価 ${gradeTag(item['自己評価'])}</span>
+        <span>上長評価 ${gradeTag(item['上長評価'])}</span>
+      </div>
+    </div>`;
+}
+
+function openDetailModal(empId) {
+  const all = [...EMP.HD, ...EMP.STORE];
+  const emp = all.find(e => e.id === empId);
+  if (!emp) return;
+  const detail = findEvalDetail(emp);
+  if (!detail) return;
+
+  document.getElementById('detailModalTitle').textContent = `${emp.name}　評価詳細（${emp.dept || ''}）`;
+
+  const body = document.getElementById('detailModalBody');
+  body.innerHTML = `
+    <div class="detail-summary-bar">
+      <div class="ds-cell"><div class="ds-label">行動計画</div><div class="ds-val">${esc(detail.action_total || '—')} <span class="ds-max">/ 60</span></div></div>
+      <div class="ds-cell"><div class="ds-label">プロセス評価</div><div class="ds-val">${esc(detail.process_total || '—')} <span class="ds-max">/ 40</span></div></div>
+      <div class="ds-cell total"><div class="ds-label">最終合計</div><div class="ds-val">${esc(detail.final_total || '—')} <span class="ds-max">点</span></div></div>
+    </div>
+
+    <h3 class="detail-section-title">行動計画（60点満点）</h3>
+    <div class="detail-item-list">
+      ${detail.action_items.map(actionItemHtml).join('') || '<div class="detail-empty">記載なし</div>'}
+    </div>
+
+    <h3 class="detail-section-title">プロセス評価（40点満点）</h3>
+    <div class="detail-item-list">
+      ${detail.process_items.map(processItemHtml).join('') || '<div class="detail-empty">記載なし</div>'}
+    </div>
+
+    ${detail.special ? `
+    <h3 class="detail-section-title">特別加点・減点</h3>
+    <div class="detail-item">
+      ${detail.special['特筆すべき事象・取り組み'] ? `<div class="detail-row"><div class="detail-label">特筆すべき事象・取り組み</div><div class="detail-text">${nl2br(detail.special['特筆すべき事象・取り組み'])}</div></div>` : ''}
+      ${detail.special['達成・損失基準'] ? `<div class="detail-row"><div class="detail-label">達成・損失基準</div><div class="detail-text">${nl2br(detail.special['達成・損失基準'])}</div></div>` : ''}
+      ${detail.special['上長コメント'] ? `<div class="detail-row"><div class="detail-label">上長コメント</div><div class="detail-text">${nl2br(detail.special['上長コメント'])}</div></div>` : ''}
+      ${detail.special['上長評価'] ? `<div class="detail-eval-row"><span>上長評価 ${gradeTag(detail.special['上長評価'])}</span></div>` : ''}
+    </div>` : ''}
+
+    ${detail.final_reason ? `
+    <h3 class="detail-section-title">評価最終　評価理由</h3>
+    <div class="detail-text">${nl2br(detail.final_reason)}</div>` : ''}
+  `;
+
+  document.getElementById('detailModalOverlay').classList.remove('hidden');
+}
+
+function closeDetailModal() {
+  document.getElementById('detailModalOverlay').classList.add('hidden');
+}
+
+document.getElementById('detailModalClose').addEventListener('click', closeDetailModal);
+document.getElementById('detailModalOverlay').addEventListener('click', e => {
+  if (e.target.id === 'detailModalOverlay') closeDetailModal();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeDetailModal();
+});
+document.querySelector('#rosterTable tbody').closest('table').addEventListener('click', e => {
+  const btn = e.target.closest('.detail-btn');
+  if (!btn) return;
+  openDetailModal(btn.dataset.id);
+});
+
+/* ================= CSV IMPORT (評価CSV取込) ================= */
+const normEmpno = s => {
+  if (s === null || s === undefined) return '';
+  return String(s).trim().replace(/^0+(?=\d)/, ''); // strip leading zeros for comparison
+};
+
+function actionBlockFromRow(row, n) {
+  const keys = ['施策','手段','KPI','スケジュール','目標ウェイト','振り返り','自己評価','上長評価','評価点数'];
+  const block = {};
+  keys.forEach(k => { block[k] = (row[`行動計画/行動計画/${k}/${n}行目`] || '').trim(); });
+  return block;
+}
+function processBlockFromRow(row, n) {
+  const keys = ['評価項目','評価基準','目標','自己評価','自己評価の理由','上長評価','評価の理由'];
+  const block = {};
+  keys.forEach(k => { block[k] = (row[`プロセス評価/プロセス評価/${k}/${n}行目`] || '').trim(); });
+  return block;
+}
+
+function parseEvalCsvRows(rows) {
+  const people = [];
+  rows.forEach(row => {
+    const name = (row['氏名'] || '').trim();
+    if (!name) return;
+    const empno = (row['社員番号'] || '').trim();
+
+    const action_items = [];
+    for (let n = 1; n <= 10; n++) {
+      const b = actionBlockFromRow(row, n);
+      if (Object.values(b).some(v => v)) action_items.push(b);
+    }
+    const process_items = [];
+    for (let n = 1; n <= 5; n++) {
+      const b = processBlockFromRow(row, n);
+      if (Object.values(b).some(v => v)) process_items.push(b);
+    }
+    const special = {
+      '特筆すべき事象・取り組み': (row['評価合計/特別加点・減点/特筆すべき事象・取り組み/1行目'] || '').trim(),
+      '達成・損失基準': (row['評価合計/特別加点・減点/達成・損失基準/1行目'] || '').trim(),
+      '上長コメント': (row['評価合計/特別加点・減点/上長コメント/1行目'] || '').trim(),
+      '上長評価': (row['評価合計/特別加点・減点/上長評価/1行目'] || '').trim(),
+    };
+    const hasSpecial = Object.values(special).some(v => v);
+
+    people.push({
+      empno, name, action_items,
+      action_total: (row['行動計画/行動計画\u3000評価点数'] || '').trim(),
+      process_items,
+      process_total: (row['プロセス評価/プロセス評価\u3000評価点数'] || '').trim(),
+      special: hasSpecial ? special : null,
+      final_reason: (row['評価合計/評価最終\u3000評価理由'] || '').trim(),
+      final_total: (row['評価合計/評価最終合計'] || '').trim(),
+    });
+  });
+  return people;
+}
+
+function applyImportedEvalData(people) {
+  const allEmp = [...EMP.HD.map(e => ({...e, co:'HD'})), ...EMP.STORE.map(e => ({...e, co:'STORE'}))];
+  const empByEmpno = {};
+  allEmp.forEach(e => { if (e.empno) empByEmpno[normEmpno(e.empno)] = e; });
+  const empByName = {};
+  allEmp.forEach(e => { empByName[normName(e.name)] = e; });
+
+  let matched = 0;
+  const unmatched = [];
+
+  people.forEach(p => {
+    let target = null;
+    if (p.empno && empByEmpno[normEmpno(p.empno)]) {
+      target = empByEmpno[normEmpno(p.empno)];
+    } else if (empByName[normName(p.name)]) {
+      target = empByName[normName(p.name)];
+    }
+
+    if (!target) {
+      unmatched.push(p.name);
+      return;
+    }
+    matched++;
+
+    // flow in final score to the roster
+    const finalScore = parseFloat(p.final_total);
+    if (!isNaN(finalScore)) {
+      const co = target.co;
+      const idx = EMP[co].findIndex(e => e.id === target.id);
+      if (idx !== -1) EMP[co][idx].score = finalScore;
+    }
+
+    // register/overwrite detail lookup by name
+    EVAL_DETAIL_BY_NAME[normName(p.name)] = p;
+  });
+
+  return { total: people.length, matched, unmatched };
+}
+
+function handleImportedFile(file) {
+  const statusEl = document.getElementById('importStatus');
+  statusEl.innerHTML = `<div class="import-status-line">読み込み中…（${esc(file.name)}）</div>`;
+
+  Papa.parse(file, {
+    header: true,
+    skipEmptyLines: true,
+    encoding: 'UTF-8',
+    complete: (results) => {
+      try {
+        const people = parseEvalCsvRows(results.data);
+        if (people.length === 0) {
+          statusEl.innerHTML = `<div class="import-status-line error">「氏名」列を含むデータ行が見つかりませんでした。ファイル形式をご確認ください。</div>`;
+          return;
+        }
+        const r = applyImportedEvalData(people);
+        const now = new Date();
+        const ts = now.toLocaleString('ja-JP', { hour12: false });
+        let html = `<div class="import-status-line success">
+          <span>${esc(file.name)}</span>
+          <span class="import-badge">取込 ${r.total}名</span>
+          <span class="import-badge">突合 ${r.matched}名</span>
+          ${r.unmatched.length ? `<span class="import-badge">未突合 ${r.unmatched.length}名</span>` : ''}
+          <span style="color:var(--ink-faint);font-size:11px;">${ts} 取込</span>
+        </div>`;
+        if (r.unmatched.length) {
+          html += `<div class="import-unmatched">未突合（従業員番号・氏名が一覧に見つかりません）: <b>${r.unmatched.map(esc).join('、')}</b></div>`;
+        }
+        statusEl.innerHTML = html;
+        renderDashboard();
+        renderRoster();
+      } catch (err) {
+        console.error(err);
+        statusEl.innerHTML = `<div class="import-status-line error">取込中にエラーが発生しました。CSV形式をご確認ください。</div>`;
+      }
+    },
+    error: (err) => {
+      console.error(err);
+      statusEl.innerHTML = `<div class="import-status-line error">ファイルの読み込みに失敗しました。</div>`;
+    }
+  });
+}
+
+const dropzone = document.getElementById('importDropzone');
+const fileInput = document.getElementById('importFileInput');
+
+dropzone.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) handleImportedFile(fileInput.files[0]);
+  fileInput.value = '';
+});
+['dragenter', 'dragover'].forEach(evt => {
+  dropzone.addEventListener(evt, e => {
+    e.preventDefault(); e.stopPropagation();
+    dropzone.classList.add('dragover');
+  });
+});
+['dragleave', 'drop'].forEach(evt => {
+  dropzone.addEventListener(evt, e => {
+    e.preventDefault(); e.stopPropagation();
+    dropzone.classList.remove('dragover');
+  });
+});
+dropzone.addEventListener('drop', e => {
+  const file = e.dataTransfer.files[0];
+  if (file) handleImportedFile(file);
+});
+
+/* ================= INIT ================= */
+renderDashboard();
+
+</script>
+</body>
+</html>
